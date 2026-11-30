@@ -19,8 +19,9 @@ What will be added from Trinculo54's side, once the container is in (see [../doc
 
 | Folder | What lives there |
 |---|---|
-| `src/` | The DLL's sources. To be filled from suderek's TrackLoader |
-| `tests/` | Native tests that need no game. To be filled from suderek's `tests/test_track_*.cpp` |
+| `src/` | The DLL's sources, moved from suderek's TrackLoader 0.7.4; not built until ported |
+| `tests/` | Native tests that need no game, moved from the same commit |
+| `build.bat` | suderek's MSVC build, moved unchanged; it builds from the old flat layout until the port updates it |
 
 Rules that come with the platform (its `docs/writing-a-mod.md` has the full list): every game address is for one
 build of the game and is byte-checked before use; a failed check turns that one feature off with a log line and never
