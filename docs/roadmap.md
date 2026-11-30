@@ -8,9 +8,10 @@ piece seen in game before the next.** At every step there is a pack that works.
 
 ## Stage 0: agree the base
 
-- Settle the questions in [LAYOUT-NOTES.md](LAYOUT-NOTES.md) that block everything else: the licence, the name, the
-  layout, the platform question.
-- suderek joins the repository as a collaborator.
+- Done 30 November 2026: the licence (MIT), the platform question (no modified platform in releases), how we work,
+  and suderek joined the repository as a collaborator.
+- Still to settle in [LAYOUT-NOTES.md](LAYOUT-NOTES.md) before code moves: the name, history and credit, the layout,
+  the compiler.
 
 ## Stage 1: the container moves in (suderek's side)
 
