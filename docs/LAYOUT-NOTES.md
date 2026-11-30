@@ -1,9 +1,18 @@
 # Layout notes: what the two of us still have to decide
 
 Written with the starting layout, 30 November 2026. Each question has the options and what the layout proposes.
-Nothing here is settled until suderek and Trinculo54 have both said yes; strike a question out, with the answer, as
-it is decided. Questions 1 to 6 block the first code moving in. The rest can wait for their stage of
+Nothing here is settled until suderek and Trinculo54 have both said yes; mark a question "Decided", with the answer
+and the date, as it is decided. Questions 1 to 6 block the first code moving in. The rest can wait for their stage of
 [roadmap.md](roadmap.md).
+
+## Decided so far
+
+| Question | Answer | When |
+|---|---|---|
+| The merge itself | Go ahead. suderek joined the repository as a collaborator | 30 November 2026 |
+| 1. Licence | MIT | 30 November 2026 |
+| 6. The platform | No modified platform in any release; suderek is withdrawing his platform pull request | 30 November 2026 |
+| How we work | As in [CONTRIBUTING.md](../CONTRIBUTING.md) | 30 November 2026 |
 
 ## Before any code moves
 
@@ -15,8 +24,7 @@ suderek's TrackLoader is MIT; so is the FH2 Mod Platform. Trinculo54's other mod
   pipeline the same way.
 - B. GPL-3.0. suderek's MIT code may be included, but he would have to agree to the whole being GPL.
 
-Proposed: A. The `LICENSE` file is MIT in the name of "the FH2 TrackLoader contributors". **Needs suderek's yes
-before anything of his is copied in.**
+**Decided, 30 November 2026: A, MIT.** The `LICENSE` file is MIT in the name of "the FH2 TrackLoader contributors".
 
 ### 2. Name
 
@@ -67,8 +75,10 @@ overwrite the real one for all of them.
   for pages. Until then the browser opens as an ordinary platform page from the MODS tab.
 - B. Keep shipping a modified platform until the platform catches up.
 
-Proposed: A. Trinculo54 owns the platform side of this; suderek says what the browser needs from it. The submodule
-is pinned at v2.9.1, the latest release.
+**Decided, 30 November 2026: A.** suderek is withdrawing his platform pull request
+(Trinculo54/fh2-mod-platform#29). Trinculo54 owns the platform side of this; still open: suderek lists what the
+browser needs from the platform, so it can go into a platform release. The submodule is pinned at v2.9.1, the latest
+release.
 
 Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. Proposed: the
 standalone `TrackLoader.dll` is the one this repository releases; keep the CPS build only if you still need it.

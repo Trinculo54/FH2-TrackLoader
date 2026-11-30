@@ -1,6 +1,6 @@
 # Contributing
 
-How we work in this repository. Proposed by Trinculo54 as a starting point; change it by pull request like anything
+How we work in this repository, agreed by both authors on 30 November 2026. Change it by pull request like anything
 else.
 
 ## Branches

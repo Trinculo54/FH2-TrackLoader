@@ -91,5 +91,5 @@ version tag. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Proposed: MIT, the licence suderek's TrackLoader and the FH2 Mod Platform already use. See [LICENSE](LICENSE). This is
-to be confirmed by both authors before any code moves in.
+MIT, the licence suderek's TrackLoader and the FH2 Mod Platform already use, agreed by both authors. See
+[LICENSE](LICENSE).
