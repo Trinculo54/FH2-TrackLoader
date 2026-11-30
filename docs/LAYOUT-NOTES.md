@@ -11,8 +11,14 @@ and the date, as it is decided. Questions 1 to 6 block the first code moving in.
 |---|---|---|
 | The merge itself | Go ahead. suderek joined the repository as a collaborator | 30 November 2026 |
 | 1. Licence | MIT | 30 November 2026 |
+| 2. Name | FH2 TrackLoader: `TrackLoader.dll`, packs in `fh2-mods\CustomTracks` | 30 November 2026 |
+| 3. History and credit | Fresh history; moved code says "moved from ... at <commit>" | 30 November 2026 |
+| 4. The folder layout | As laid out | 30 November 2026 |
+| 5. Compiler and CI | llvm-mingw on CI is the reference build; MSVC kept working locally | 30 November 2026 |
 | 6. The platform | No modified platform in any release; suderek is withdrawing his platform pull request | 30 November 2026 |
 | How we work | As in [CONTRIBUTING.md](../CONTRIBUTING.md) | 30 November 2026 |
+
+With questions 1 to 6 decided, nothing blocks code moving in.
 
 ## Before any code moves
 
@@ -32,7 +38,7 @@ suderek's TrackLoader is MIT; so is the FH2 Mod Platform. Trinculo54's other mod
   who have TrackLoader keep everything where it is.
 - B. A new neutral name. Everything on suderek's side is renamed, and players get a second folder.
 
-Proposed: A.
+**Decided, 30 November 2026: A.**
 
 ### 3. History and credit
 
@@ -40,7 +46,7 @@ Proposed: A.
   stays as the record of his history.
 - B. Start from suderek's history. Keeps `git blame`, and brings along its large binaries and flat layout.
 
-Proposed: A. Is a "moved from ... at <commit>" line enough credit for you, suderek?
+**Decided, 30 November 2026: A,** with a "moved from suderek22/FH2_TopGearDLC at <commit>" line on each move.
 
 ### 4. The folder layout
 
@@ -50,8 +56,7 @@ Proposed: A. Is a "moved from ... at <commit>" line enough credit for you, suder
 - **A. As laid out.**
 - B. Keep it flat and add `pipeline/` beside it.
 
-Proposed: A. Moving the files is one mechanical pull request per folder. Rename any folder you would rather call
-something else.
+**Decided, 30 November 2026: A.** Moving the files is one mechanical pull request per folder.
 
 ### 5. Compiler and CI
 
@@ -62,7 +67,8 @@ on Linux CI, which costs nothing and makes the release zip.
 - B. MSVC on a Windows runner.
 - C. Both on CI.
 
-Proposed: A. Unknown: how much of the loader needs changes to compile with clang. That is the first thing to find out.
+**Decided, 30 November 2026: A.** Unknown: how much of the loader needs changes to compile with clang. That is the
+first thing to find out when it moves in.
 
 ### 6. The platform
 
