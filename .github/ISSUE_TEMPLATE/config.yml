@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem with the FH2 Mod Platform itself
+    url: https://github.com/Trinculo54/fh2-mod-platform/issues
+    about: The MODS tab, settings rows, other mods not loading, or a missing platform feature.
