@@ -1,0 +1,21 @@
+# Build output
+build/
+dist/
+*.obj
+__pycache__/
+*.pyc
+
+# Working folders of the track tools
+work/
+out/
+
+# Game files and built track packs never go in the repository (see README, "No game files").
+*.minizip
+*.swatchbin
+*.modelbin
+*.pvs
+*.col
+*.xpr
+*.slt
+*.bk2
+*.dds
