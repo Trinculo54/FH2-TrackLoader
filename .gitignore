@@ -1,6 +1,6 @@
 # Build output
-build/
-dist/
+/build/
+/dist/
 *.obj
 __pycache__/
 *.pyc
