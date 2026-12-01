@@ -1,7 +1,8 @@
 # shaderpatch: the patched-shader fallback
 
-The tools that make the source game's own compiled shaders run in FH2. Empty for now. **To be filled from suderek's
-TrackLoader** (`shader_patch.py`, `shader_scenes.py` and the shader passes of `repack_media.py`).
+The tools that make the source game's own compiled shaders run in FH2: `shader_patch.py`, `shader_scenes.py` and the
+shader passes of `repack_media.py`, from suderek's TrackLoader. **For now they are in [../world/](../world/)**, with
+the rest of his tools, and move here at stage 2.
 
 What it does today: reads the source game's shader scenes, moves constant-buffer rows to where FH2 keeps them,
 replaces inputs FH2 does not bind (baked shadow, legacy ambient occlusion, macro tint) with constants, fixes the

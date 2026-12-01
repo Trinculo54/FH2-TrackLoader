@@ -13,9 +13,12 @@ and the date, as it is decided. Questions 1 to 6 block the first code moving in.
 | 1. Licence | MIT | 30 November 2026 |
 | 2. Name | FH2 TrackLoader: `TrackLoader.dll`, packs in `fh2-mods\CustomTracks` | 30 November 2026 |
 | 3. History and credit | Fresh history; moved code says "moved from ... at <commit>" | 30 November 2026 |
-| 4. The folder layout | As laid out | 30 November 2026 |
+| 4. The folder layout | As laid out; suderek's Python stays flat in `world/` until stage 2 splits it | 30 November 2026 |
 | 5. Compiler and CI | llvm-mingw on CI is the reference build; MSVC kept working locally | 30 November 2026 |
 | 6. The platform | No modified platform in any release; suderek is withdrawing his platform pull request | 30 November 2026 |
+| The browser until then | An ordinary page on the MODS tab | 30 November 2026 |
+| The CPS build | Dropped: only the standalone `TrackLoader.dll` is built | 30 November 2026 |
+| Cut-off of the move | suderek22/FH2_TopGearDLC at 91afeb7, the 0.7.4 baseline; new work comes here as pull requests | 30 November 2026 |
 | How we work | As in [CONTRIBUTING.md](../CONTRIBUTING.md) | 30 November 2026 |
 
 With questions 1 to 6 decided, nothing blocks code moving in.
@@ -86,8 +89,10 @@ overwrite the real one for all of them.
 browser needs from the platform, so it can go into a platform release. The submodule is pinned at v2.9.1, the latest
 release.
 
-Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. Proposed: the
-standalone `TrackLoader.dll` is the one this repository releases; keep the CPS build only if you still need it.
+Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. **Decided,
+30 November 2026:** dropped; the standalone `TrackLoader.dll` is the one this repository builds and releases. Still
+open: two of his Python tools (`build_prop_fix.py`, `build_thumbnails.py`) use Car Pack Studio's Python package,
+which is not public.
 
 ## As the halves join
 
