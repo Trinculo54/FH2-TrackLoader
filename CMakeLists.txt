@@ -26,16 +26,18 @@ endif()
 add_subdirectory(platform)
 configure_file(cmake/version.h.in ${CMAKE_BINARY_DIR}/generated/fh2_version.h)
 
-# The mod: fh2-mods\TrackLoader.dll. To be filled from suderek's TrackLoader. Until loader/src has sources, only the
-# platform builds, so an empty tree still configures and builds.
+# The mod: fh2-mods\TrackLoader.dll, from loader/src.
+# shortcut: off by default while loader/src holds suderek's sources as moved, unchanged: they still name his local
+# include folders and the browser fields of his modified platform. The port to the released platform turns it on.
+option(TRACKLOADER_BUILD_LOADER "Build TrackLoader.dll from loader/src" OFF)
 file(GLOB LOADER_SOURCES CONFIGURE_DEPENDS loader/src/*.cpp loader/src/*.rc)
-if(LOADER_SOURCES)
+if(TRACKLOADER_BUILD_LOADER AND LOADER_SOURCES)
     add_library(trackloader SHARED ${LOADER_SOURCES})
     target_include_directories(trackloader PRIVATE loader/src ${CMAKE_BINARY_DIR}/generated)
     target_link_libraries(trackloader PRIVATE fh2mod_api)
     set_target_properties(trackloader PROPERTIES OUTPUT_NAME TrackLoader PREFIX "")
 else()
-    message(STATUS "loader/src has no sources yet: building the platform only.")
+    message(STATUS "Not building TrackLoader.dll yet: building the platform only.")
 endif()
 
 # The loader's native tests: cmake -DTRACKLOADER_TESTS=ON. To be filled from suderek's tests/test_track_*.cpp.
