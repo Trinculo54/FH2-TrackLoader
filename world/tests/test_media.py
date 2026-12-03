@@ -1,6 +1,6 @@
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 import tempfile
 import unittest
@@ -84,7 +84,7 @@ def environment_fixture(path, component, static_test=False):
         files.update(companions)
     rows = []
     for name, data in files.items():
-        target = directory / name
+        target = directory / Path(PureWindowsPath(name))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         rows.append({"name": name, "sha256": hashlib.sha256(data).hexdigest()})

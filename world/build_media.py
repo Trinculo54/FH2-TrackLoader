@@ -200,13 +200,13 @@ def validate_media(directory, media_name, arrival_report=None, *, zone_chunk_geo
         if not shader["path"].casefold().startswith(prefix.casefold()):
             raise ValueError("Native shader escapes the map namespace")
         name = shader["path"][len(prefix):]
-        data = (directory / "bin" / Path(name)).read_bytes()
+        data = (directory / "bin" / Path(PureWindowsPath(name))).read_bytes()
         program_members(name, shader_scenes(data), names)
     for material in root["materials"]:
         prefix = "game:\\media\\tracks\\" + media_name + "\\bin\\"
         if not material["path"].casefold().startswith(prefix.casefold()):
             raise ValueError("Native material escapes the map namespace")
-        if not (directory / "bin" / material["path"][len(prefix):]).is_file():
+        if not (directory / "bin" / Path(PureWindowsPath(material["path"][len(prefix):]))).is_file():
             raise ValueError("Native material resource is missing")
     if not (directory / "bin" / (media_name + ".stx.bin")).is_file():
         raise ValueError("Native resident texture store is missing")

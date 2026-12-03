@@ -1,5 +1,5 @@
 import hashlib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -75,7 +75,7 @@ class VisitTests(unittest.TestCase):
         report = build(self.stateflow, self.entitymodel, output)
         self.assertEqual(len(report["files"]), 5)
         for entry in report["files"]:
-            data = (output / "mediaoverride" / Path(entry["media_path"])).read_bytes()
+            data = (output / "mediaoverride" / Path(PureWindowsPath(entry["media_path"]))).read_bytes()
             self.assertEqual(len(data), entry["bytes"])
             self.assertEqual(hashlib.sha256(data).hexdigest(), entry["sha256"])
         self.assertEqual(before, (self.stateflow.read_bytes(), self.entitymodel.read_bytes()))
@@ -113,7 +113,7 @@ class VisitTests(unittest.TestCase):
         self.assertEqual(root.find("state[@id='return_mainland']/node[@state='track_swap.load_navigation_world']")
                          .get("track_name"), "Anthem")
         for row in second["files"]:
-            data = (self.root / "second" / "mediaoverride" / row["media_path"]).read_bytes()
+            data = (self.root / "second" / "mediaoverride" / Path(PureWindowsPath(row["media_path"]))).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
             document = ET.fromstring(data)
             for element in document.iter():
