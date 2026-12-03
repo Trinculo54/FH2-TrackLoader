@@ -1,7 +1,7 @@
 import configparser
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import tempfile
 import unittest
 import zipfile
@@ -78,7 +78,7 @@ class SessionTests(unittest.TestCase):
                 ("Media", "CatalogSha256", "media\\media.catalog"),
                 ("Experimental", "VisitCatalogSha256", "visit\\media.catalog"),
                 ("Experimental", "RegistrationSha256", "registration.sql")):
-            self.assertEqual(ini[section][key], hashlib.sha256((self.output / relative).read_bytes()).hexdigest())
+            self.assertEqual(ini[section][key], hashlib.sha256((self.output / Path(PureWindowsPath(relative))).read_bytes()).hexdigest())
         catalog = (self.output / "visit" / "media.catalog").read_text().splitlines()
         self.assertEqual(catalog[0], "TLCPS-VISIT-1\tTopGearCPS")
         self.assertEqual({row.split("\t")[2] for row in catalog[1:]}, VISIT_PATHS)
@@ -99,7 +99,7 @@ class SessionTests(unittest.TestCase):
 
     def test_corrupt_media_refuses_before_creating_output(self):
         data = json.loads((self.media / "media.json").read_text())
-        path = self.media / "mediaoverride" / data["files"][0]["media_path"]
+        path = self.media / "mediaoverride" / Path(PureWindowsPath(data["files"][0]["media_path"]))
         path.write_bytes(b"corrupt")
         with self.assertRaisesRegex(ValueError, "Component file changed"):
             self.build()
@@ -114,7 +114,7 @@ class SessionTests(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text())
         relative = "EntityModel\\entities_trackloadercps_native_race.xml"
         payload = b'<?xml version="1.0" encoding="utf-8"?>\n<entity_group id="track_route" />\n'
-        path = self.visit / "mediaoverride" / relative
+        path = self.visit / "mediaoverride" / Path(PureWindowsPath(relative))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(payload)
         manifest["files"].append({
@@ -191,10 +191,10 @@ class SessionTests(unittest.TestCase):
         report = json.loads(report_path.read_text())
         namespace = "trackloadercps_10001"
         for row in report["files"]:
-            old = self.visit / "mediaoverride" / row["media_path"]
+            old = self.visit / "mediaoverride" / Path(PureWindowsPath(row["media_path"]))
             data = xml_bytes(namespace_resource(ET.fromstring(old.read_bytes()), namespace))
             row["media_path"] = row["media_path"].replace("trackloadercps", namespace)
-            new = self.visit / "mediaoverride" / row["media_path"]
+            new = self.visit / "mediaoverride" / Path(PureWindowsPath(row["media_path"]))
             new.parent.mkdir(parents=True, exist_ok=True)
             new.write_bytes(data)
             old.unlink()

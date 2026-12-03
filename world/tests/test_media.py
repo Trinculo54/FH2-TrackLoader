@@ -134,7 +134,7 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(catalog).hexdigest(), report["catalog_sha256"])
             self.assertFalse((path / "staged" / "media").exists())
             for row in report["files"]:
-                self.assertEqual(row["path"], row["override_relative_path"])
+                self.assertEqual(PureWindowsPath(row["path"]), PureWindowsPath(row["override_relative_path"]))
                 self.assertEqual(row["game_media_path"], "game:\\media\\" + row["media_path"])
                 self.assertTrue(row["media_path"].startswith("tracks\\TopGearCPS\\"))
             self.assertTrue((path / "staged" / "mediaoverride" / "tracks" / "TopGearCPS" /
