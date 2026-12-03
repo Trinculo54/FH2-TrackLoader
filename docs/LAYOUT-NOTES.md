@@ -90,9 +90,10 @@ browser needs from the platform, so it can go into a platform release. The submo
 release.
 
 Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. **Decided,
-30 November 2026:** dropped; the standalone `TrackLoader.dll` is the one this repository builds and releases. Still
-open: two of his Python tools (`build_prop_fix.py`, `build_thumbnails.py`) use Car Pack Studio's Python package,
-which is not public.
+30 November 2026:** dropped; the standalone `TrackLoader.dll` is the one this repository builds and releases. Two of
+his Python tools (`build_prop_fix.py`, `build_thumbnails.py`) use Car Pack Studio's Python package: the four files
+they need are public in suderek22/AzimuthModStudio and are copied into `world/cps/` (1 December 2026, his suggestion).
+The thumbnail tools stay optional.
 
 ## As the halves join
 
