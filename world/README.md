@@ -1,20 +1,33 @@
 # world: the native track writer
 
-The Python tools that write a real FH2 track and assemble it into a pack. Part of the container. **Filled from
-suderek's TrackLoader** (the `fh2_*.py`, `build_*.py`, `collision.py`, `navigation.py` and `spatial.py` tools).
+The Python tools that write a real FH2 track and assemble it into a pack. Part of the container.
 
-It takes a described scene (models, placements, materials, textures, collision triangles, a centre line) and writes
-what the game itself would read: the world file, visibility zones, streaming chunks, collision in FH2's own format,
-navigation, the environment, and the pack around them. The format it writes is in
-[../docs/track-format.md](../docs/track-format.md).
+**Moved from suderek22/FH2_TopGearDLC at 91afeb7 (TrackLoader 0.7.4), unchanged: every top-level `.py` file here,
+and his `tests/test_*.py` in `tests/`.** They stay in one flat folder for now (decided 30 November 2026), because they
+import each other as plain modules and the FH2 writers import the FM5 readers. They are split into the folders below,
+and into `../shaderpatch/` and `../pipeline/sources/`, at stage 2 of [../docs/roadmap.md](../docs/roadmap.md), when
+the hand-over between the halves is built.
 
-| Folder | What lives there | Filled from |
-|---|---|---|
-| `formats/` | Readers and writers for FH2's native files, each proved by reproducing a stock file byte for byte | suderek |
-| `build/` | The build steps, in order, and the one command that runs them | suderek, then both |
-| `props/` | Smashable props, object bounds and culling fixes, the Garage | suderek |
-| `tests/` | Tests that need no game files | suderek |
+It takes a source track and writes what the game itself would read: the world file, visibility zones, streaming
+chunks, collision in FH2's own format, navigation, the environment, and the pack around them. The format it writes is
+in [../docs/track-format.md](../docs/track-format.md).
 
-The hand-over from the content pipeline is the one new thing to design here: today suderek's steps read FM5's files
-directly, and Trinculo54's pipeline writes its own scene. See "The hand-over" in
-[../docs/architecture.md](../docs/architecture.md).
+What lives here for now, by the folder it is meant for:
+
+| Meant for | Files |
+|---|---|
+| `formats/` | `fh2_world.py`, `fh2_pvs.py`, `fh2_physdefs.py`, `fh2_smash.py`, `spatial.py`, `navigation.py`, `openworld_navigation.py`, `collision.py` |
+| `build/` | `build_*.py` (geometry, zones, spatial, bindings, root, openworld, environment, media, visit, dlc, session, thumbnails), `repack_media.py` |
+| `props/` | `build_smashable_props.py`, `build_object_*.py`, `build_prop_*.py`, `build_grass_cull.py`, `build_performance_test.py`, `build_dunsfold_garage.py`, `prop_material_bundle.py` |
+| `../shaderpatch/` | `shader_patch.py`, `shader_scenes.py` |
+| `../pipeline/sources/fm5/` | `fm5_world.py`, `fm5_pvs.py`, `port_topgear.py`, `inspect_formats.py` |
+| tools | `scene_minimap.py`, `export_collision_overlay.py` |
+
+Running the tests, from this folder: `python -m unittest discover -s tests -p "test_*.py"`. CI runs the same.
+
+Known about the move:
+
+- `tests/test_prop_fix.py` was left out: `build_prop_fix.py` imports Car Pack Studio's Python package (`cps`), which is
+  not public, so the test cannot be imported here. `build_thumbnails.py` also uses it, only when it runs.
+- On a network drive (a `\\server\share` path) some tests fail that pass on a local disk: sqlite refuses the server
+  name in a file URI, and a rename over SMB can be refused. Run them on a local disk.
