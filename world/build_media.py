@@ -94,7 +94,7 @@ def media_catalog(media_name, inventory):
 
 
 def checked_path(directory, name, expected):
-    path = directory / name
+    path = directory / Path(PureWindowsPath(name))
     if digest(path) != expected:
         raise ValueError("Component checksum mismatch: " + str(path))
     return path
@@ -318,7 +318,7 @@ def build(component, output, navigation=None, environment=None, mediaoverride=Fa
             if path.is_absolute() or ".." in path.parts or ":" in name or name.endswith(("/", "\\")):
                 raise ValueError("Unsafe support archive asset name")
         for target, source in files.items():
-            path = media / target
+            path = media / Path(PureWindowsPath(target))
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, path)
         for name in names:
@@ -344,7 +344,7 @@ def build(component, output, navigation=None, environment=None, mediaoverride=Fa
                               "sha256": digest(path), "media_path": media_path,
                               "game_media_path": "game:\\media\\" + media_path,
                               "override_relative_path": str(PureWindowsPath("mediaoverride") / media_path)})
-    expected = {str(Path(target)): digest(source) for target, source in files.items()}
+    expected = {str(Path(PureWindowsPath(target))): digest(source) for target, source in files.items()}
     expected.update(support_digests)
     actual = {str(Path(row["path"]).relative_to(Path(layout) / "tracks" / media_name)): row["sha256"]
               for row in inventory}

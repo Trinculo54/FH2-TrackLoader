@@ -7,7 +7,7 @@ Native FH2 Anthem never sets it, and in FH2 those promoted draws pop in at about
 import argparse
 import copy
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 
 from build_media import media_catalog
@@ -47,7 +47,7 @@ def build(source_track, output):
         raise ValueError("Source already has the dynamic flag cleared")
     if digest(source_media / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     source_root = source_media / relative
     root_relative = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     root = read_root60((source_root / root_relative).read_bytes())

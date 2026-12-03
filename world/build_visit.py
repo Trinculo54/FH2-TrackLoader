@@ -2,7 +2,7 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -335,7 +335,7 @@ def build(stateflow, entitymodel, output, media_name="TopGearCPS", lifecycle_nam
                                 "sha256": hashlib.sha256(data).hexdigest()})
     output.mkdir(parents=True)
     for relative, data in resources.items():
-        path = output / "mediaoverride" / Path(relative)
+        path = output / "mediaoverride" / Path(PureWindowsPath(relative))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     (output / "visit.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

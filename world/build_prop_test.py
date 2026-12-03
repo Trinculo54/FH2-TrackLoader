@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import struct
@@ -195,7 +195,7 @@ def build(source_track, source_objects, source_pvs, physics_definitions, output)
     if definition_count == 0:
         raise ValueError("Native physics definitions contain no definitions")
 
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     source_root = source_media / relative
     root_relative = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     root = read_root60((source_root / root_relative).read_bytes())

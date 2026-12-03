@@ -1,6 +1,6 @@
 import copy
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 import tempfile
 import unittest
@@ -165,7 +165,7 @@ class PerformanceTests(unittest.TestCase):
             grid_path.write_bytes(write_hex(grid_fixture()))
             report["files"].append({
                 "path": str(grid_path.relative_to(source / "media")),
-                "media_path": str(grid_path.relative_to(source / "media" / "mediaoverride")),
+                "media_path": str(PureWindowsPath(grid_path.relative_to(source / "media" / "mediaoverride"))),
                 "bytes": grid_path.stat().st_size, "sha256": digest(grid_path)})
             catalog = source / "media" / report["catalog_name"]
             catalog.write_bytes(media_catalog(report["media_name"], report["files"]))

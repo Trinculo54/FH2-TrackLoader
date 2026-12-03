@@ -4,7 +4,7 @@ import collections
 import hashlib
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import struct
@@ -55,14 +55,14 @@ def repack(source, output, single_chunk=False):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    source_root = source / report["override_relative_path"]
+    source_root = source / Path(PureWindowsPath(report["override_relative_path"]))
     assignments = (source_root / "ChunkAssign.dat").read_bytes()
     _, count = struct.unpack_from("<2I", assignments)
     if set(struct.unpack_from("<%dI" % count, assignments, 8)) != {1}:
         raise ValueError("Expected every zone in chunk 1")
     merged = (source_root / "GeoChunk2.minizip").exists()
     shutil.copytree(source, output, ignore=shutil.ignore_patterns("*.minizip", "ChunkMap2.dat"))
-    root = output / report["override_relative_path"]
+    root = output / Path(PureWindowsPath(report["override_relative_path"]))
     layout = [[0], [1, 2] if merged else [1]]
     if single_chunk:
         layout = [[0, 1, 2] if merged else [0, 1]]
@@ -144,7 +144,7 @@ def stream_probe_diffuse(source, output):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    source_root = source / report["override_relative_path"]
+    source_root = source / Path(PureWindowsPath(report["override_relative_path"]))
     if (source_root / "ChunkMap1.dat").exists():
         raise ValueError("Probe streaming requires single-chunk media")
     media_name = report["media_name"]
@@ -178,7 +178,7 @@ def stream_probe_diffuse(source, output):
     if not added:
         raise ValueError("No resident-only diffuse probe textures found")
     shutil.copytree(source, output, ignore=shutil.ignore_patterns("GeoChunk0.minizip"))
-    root = output / report["override_relative_path"]
+    root = output / Path(PureWindowsPath(report["override_relative_path"]))
     (root / pvs_relative).write_bytes(pvs)
     keys = [key for (key,) in struct.iter_unpack("<I", (source_root / "ChunkMap0.dat").read_bytes())]
     if set(added) & set(keys):
@@ -233,7 +233,7 @@ def zone_collision(source, output):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    source_root = source / report["override_relative_path"]
+    source_root = source / Path(PureWindowsPath(report["override_relative_path"]))
     if (source_root / "ChunkMap1.dat").exists():
         raise ValueError("Zone collision requests require single-chunk media")
     media_name = report["media_name"]
@@ -257,7 +257,7 @@ def zone_collision(source, output):
     if not zones:
         raise ValueError("No PVSZone resources found")
     shutil.copytree(source, output, ignore=shutil.ignore_patterns("GeoChunk0.minizip"))
-    out_root = output / report["override_relative_path"]
+    out_root = output / Path(PureWindowsPath(report["override_relative_path"]))
     resources = [Resource("%d" % index, key & 0xFFFFFF, key >> 24) for index, key in enumerate(keys)]
     lookup = write_minizip(out_root / "GeoChunk0.minizip", resources,
                            lambda resource: zones.get(int(resource.name)) or archive.read(int(resource.name)))
@@ -292,7 +292,7 @@ def set_hud_road_type(source, output, road_type, fm5_axes=False):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"]) / "ribbon_00"
+    relative = Path(PureWindowsPath(report["override_relative_path"])) / "ribbon_00"
     nav_path = source / relative / (report["media_name"] + "_00.nav")
     world = read_navw(nav_path.read_bytes())
     nodes = bytes.fromhex(world["tables"][0]["data"])
@@ -341,7 +341,7 @@ def _rewrite_shader_programs(source, output, transform, report_key, suffixes=(".
         raise ValueError("Source media catalog checksum mismatch")
     if report.get(report_key):
         raise ValueError("Media shaders already have " + report_key)
-    source_bin = source / report["override_relative_path"] / "bin.zip"
+    source_bin = source / Path(PureWindowsPath(report["override_relative_path"])) / "bin.zip"
     totals = collections.Counter()
 
     def link_or_copy(src, dst):
@@ -373,7 +373,7 @@ def _rewrite_shader_programs(source, output, transform, report_key, suffixes=(".
         verify_native_bin_zip(staging / "bin.zip", members)
         shutil.copytree(source, output, copy_function=link_or_copy,
                         ignore=lambda folder, items: ["bin.zip"] if Path(folder) == source_bin.parent else [])
-        shutil.move(str(staging / "bin.zip"), str(output / report["override_relative_path"] / "bin.zip"))
+        shutil.move(str(staging / "bin.zip"), str(output / Path(PureWindowsPath(report["override_relative_path"])) / "bin.zip"))
     for row in report["files"]:
         path = output / row["path"]
         row["bytes"], row["sha256"] = path.stat().st_size, digest(path)
@@ -434,7 +434,7 @@ def scale_baked_shadow_fallback(source, output, fm5_bin_zip, visibility):
     expected_samples = report.get("patched_shader_programs", {}).get("baked_shadow_samples")
     if not isinstance(expected_samples, int) or expected_samples <= 0:
         raise ValueError("Source media does not report patched baked-shadow samples")
-    source_bin = source / report["override_relative_path"] / "bin.zip"
+    source_bin = source / Path(PureWindowsPath(report["override_relative_path"])) / "bin.zip"
     totals = collections.Counter()
 
     def link_or_copy(src, dst):
@@ -469,7 +469,7 @@ def scale_baked_shadow_fallback(source, output, fm5_bin_zip, visibility):
         verify_native_bin_zip(staging / "bin.zip", members)
         shutil.copytree(source, output, copy_function=link_or_copy,
                         ignore=lambda folder, items: ["bin.zip"] if Path(folder) == source_bin.parent else [])
-        shutil.move(str(staging / "bin.zip"), str(output / report["override_relative_path"] / "bin.zip"))
+        shutil.move(str(staging / "bin.zip"), str(output / Path(PureWindowsPath(report["override_relative_path"])) / "bin.zip"))
     for row in report["files"]:
         path = output / row["path"]
         row["bytes"], row["sha256"] = path.stat().st_size, digest(path)
@@ -513,7 +513,7 @@ def _neutralize_macro_tint(source, output, families, report_key):
     from shader_patch import neutralize_texture_rgb
 
     def transform(name, data):
-        stem = Path(name.replace("/", "\\")).name.lower()
+        stem = PureWindowsPath(name).name.lower()
         if not stem.endswith(".pso") or not any(
                 stem.startswith(family + scenario)
                 for family in families
@@ -612,7 +612,7 @@ def repair_missing_material_textures(source, output):
     from fh2_pvs import read_root60
 
     report = json.loads((Path(source) / "media.json").read_text(encoding="utf-8"))
-    folder = Path(source) / report["override_relative_path"]
+    folder = Path(source) / Path(PureWindowsPath(report["override_relative_path"]))
     root = read_root60((folder / "ribbon_00" / (report["media_name"] + "_00.pvs")).read_bytes())
     root_hashes = {struct.unpack_from("<I", bytes.fromhex(row))[0] for row in root["textures"]}
 
@@ -645,7 +645,7 @@ def bind_material_textures(source, output, targets=None, report_key="bound_mater
         raise ValueError("Source media catalog checksum mismatch")
     if report.get(report_key):
         raise ValueError("Media already has " + report_key)
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     folder = source / relative
     root_path = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     original = (folder / root_path).read_bytes()
@@ -1005,7 +1005,7 @@ def repair_draw_lods(source, output):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"]) / "ribbon_00" / (report["media_name"] + "_00.pvs")
+    relative = Path(PureWindowsPath(report["override_relative_path"])) / "ribbon_00" / (report["media_name"] + "_00.pvs")
     original = (source / relative).read_bytes()
     pvs = bytearray(original)
     root = read_root60(original)
@@ -1059,7 +1059,7 @@ def remap_surfaces(source, output, source_surfaces, target_surfaces):
         raise ValueError("Source media catalog checksum mismatch")
     if report.get("remapped_surfaces"):
         raise ValueError("Media surfaces are already remapped")
-    source_root = source / report["override_relative_path"]
+    source_root = source / Path(PureWindowsPath(report["override_relative_path"]))
     if (source_root / "ChunkMap1.dat").exists():
         raise ValueError("Surface remapping requires single-chunk media")
     mapping = surface_remap(source_surfaces, target_surfaces)
@@ -1079,7 +1079,7 @@ def remap_surfaces(source, output, source_surfaces, target_surfaces):
     if not templates:
         raise ValueError("No physics templates found")
     shutil.copytree(source, output, ignore=shutil.ignore_patterns("GeoChunk0.minizip"))
-    out_root = output / report["override_relative_path"]
+    out_root = output / Path(PureWindowsPath(report["override_relative_path"]))
     resources = [Resource("%d" % index, key & 0xFFFFFF, key >> 24) for index, key in enumerate(keys)]
     lookup = write_minizip(out_root / "GeoChunk0.minizip", resources,
                            lambda resource: templates.get(int(resource.name)) or archive.read(int(resource.name)))
@@ -1116,7 +1116,7 @@ def bake_default_draw_distances(source, output, distances):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"]) / "ribbon_00" / (report["media_name"] + "_00.pvs")
+    relative = Path(PureWindowsPath(report["override_relative_path"])) / "ribbon_00" / (report["media_name"] + "_00.pvs")
     original = (source / relative).read_bytes()
     pvs = bytearray(original)
     changed = 0
@@ -1169,7 +1169,7 @@ def extend_draw_distances(source, output, minimum):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    pvs_relative = Path(report["override_relative_path"]) / "ribbon_00" / (report["media_name"] + "_00.pvs")
+    pvs_relative = Path(PureWindowsPath(report["override_relative_path"])) / "ribbon_00" / (report["media_name"] + "_00.pvs")
     pvs = bytearray((source / pvs_relative).read_bytes())
     changed = 0
     for draw in read_root60(bytes(pvs))["primary_draws"]:
@@ -1212,7 +1212,7 @@ def repair_topgear_markings(source, output, include_runway=False):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     folder = source / relative
     root_path = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     original = (folder / root_path).read_bytes()
@@ -1310,7 +1310,7 @@ def enable_secondary_views(source, output):
             catalog != media_catalog(report["media_name"], report["files"])):
         raise ValueError("Source media catalog checksum mismatch")
     verify_files(source, report)
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     folder = source / relative
     if (folder / "ChunkMap1.dat").exists():
         raise ValueError("Secondary-view visibility test requires single-chunk media")
@@ -1388,7 +1388,7 @@ def map_wide_visibility(source, output, minimum):
     report = json.loads((source / "media.json").read_text(encoding="utf-8"))
     if digest(source / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     root_path = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     source_root = source / relative
     if (source_root / "ChunkMap1.dat").exists():

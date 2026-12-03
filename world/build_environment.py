@@ -4,7 +4,7 @@ import copy
 import hashlib
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -301,7 +301,7 @@ def build(source_directory, native_settings, physics, output, static_test=False,
     output.mkdir(parents=True)
     inventory = []
     for name, data in files.items():
-        path = output / name
+        path = output / Path(PureWindowsPath(name))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         if path.read_bytes() != data:

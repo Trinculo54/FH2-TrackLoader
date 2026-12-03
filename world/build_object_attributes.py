@@ -8,7 +8,7 @@ already ruled out. Only that attribute changes.
 import argparse
 import copy
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from build_media import media_catalog
 from build_prop_test import _copy_pack, _link_or_copy, _update_track_catalog, atomic_write, digest
@@ -43,7 +43,7 @@ def build(source_track, output):
         raise ValueError("Source already has the object attribute cleared")
     if digest(source_media / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     source_root = source_media / relative
     root_relative = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     root = read_root60((source_root / root_relative).read_bytes())

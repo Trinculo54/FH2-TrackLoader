@@ -3,7 +3,7 @@ import argparse
 import copy
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import struct
 import tempfile
@@ -411,7 +411,7 @@ def build(baseline, donor, output, outdoor=False):
         report["files"].append({"path": new, "media_path": virtual,
             "game_media_path": "game:\\media\\" + virtual, "override_relative_path": new})
     for row in report["files"]:
-        path = pack / "media" / row["path"]
+        path = pack / "media" / Path(PureWindowsPath(row["path"]))
         row["bytes"] = path.stat().st_size
         with path.open("rb") as stream:
             row["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()

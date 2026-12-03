@@ -2,7 +2,7 @@ import copy
 from contextlib import redirect_stderr
 import io
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 import tempfile
 import unittest
@@ -67,7 +67,7 @@ class MapVisibilityTests(unittest.TestCase):
         (folder / "ChunkMap0.dat").write_bytes(lookup)
         (folder / "bin.zip").write_bytes(b"unchanged shaders")
         inventory = [{"path": str(path.relative_to(source)),
-                      "media_path": str(path.relative_to(source / "mediaoverride")),
+                      "media_path": str(PureWindowsPath(path.relative_to(source / "mediaoverride"))),
                       "bytes": path.stat().st_size, "sha256": digest(path)}
                      for path in folder.rglob("*") if path.is_file()]
         catalog = source / "media.catalog"

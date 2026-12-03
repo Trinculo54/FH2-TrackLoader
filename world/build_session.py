@@ -5,7 +5,7 @@ from contextlib import closing
 import hashlib
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 
 from build_dlc import connect_readonly, registration, verify_registration
@@ -30,7 +30,7 @@ def verify_files(component, report):
                 any("/" in part or ":" in part for part in parts)):
             raise ValueError("Duplicate or escaping component path")
         seen.add(name.casefold())
-        path = component / "mediaoverride" / name
+        path = component / "mediaoverride" / Path(PureWindowsPath(name))
         if path.stat().st_size != row["bytes"] or sha(path) != row["sha256"]:
             raise ValueError("Component file changed: " + str(path))
     return {row["media_path"] for row in report["files"]}

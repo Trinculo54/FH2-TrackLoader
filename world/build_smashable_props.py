@@ -19,7 +19,7 @@ import bisect
 import copy
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 import tempfile
@@ -311,7 +311,7 @@ def build(source_track, anthem, output, visible_distance=None):
         raise ValueError("Source must be the no-size-cull prop pack")
     if digest(source_media / report["catalog_name"]) != report["catalog_sha256"]:
         raise ValueError("Source media catalog checksum mismatch")
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     source_root = source_media / relative
     root_relative = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     root = read_root60((source_root / root_relative).read_bytes())

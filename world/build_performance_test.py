@@ -3,7 +3,7 @@ import argparse
 import copy
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 
@@ -115,7 +115,7 @@ def build(source_track, output):
         if path.stat().st_size != row["bytes"] or digest(path) != row["sha256"]:
             raise ValueError("Source media file checksum mismatch: " + row["path"])
 
-    relative = Path(report["override_relative_path"])
+    relative = Path(PureWindowsPath(report["override_relative_path"]))
     source_root = source_media / relative
     root_relative = Path("ribbon_00") / (report["media_name"] + "_00.pvs")
     root = read_root60((source_root / root_relative).read_bytes())
