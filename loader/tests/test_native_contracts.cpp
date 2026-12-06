@@ -7,7 +7,7 @@
 #include <cassert>
 #include <cstdio>
 
-static unsigned hooks;
+static unsigned hooks, enables;
 static FH2Hook* HookFunction(FH2Mod*, const char*, void* target, void*, void** original) {
     *original = target;
     return reinterpret_cast<FH2Hook*>(static_cast<uintptr_t>(++hooks));
@@ -15,11 +15,15 @@ static FH2Hook* HookFunction(FH2Mod*, const char*, void* target, void*, void** o
 static FH2Hook* HookInstruction(FH2Mod*, const char*, void*, FH2InstructionFn, void*) {
     return reinterpret_cast<FH2Hook*>(static_cast<uintptr_t>(++hooks));
 }
-static int Toggle(FH2Mod*, FH2Hook*) { assert(false); return 0; }
+// Only the profile observer (the first hook) goes live during Install.
+static int Toggle(FH2Mod*, FH2Hook* hook) { assert(hook == reinterpret_cast<FH2Hook*>(1) && !enables++); return 1; }
 static void Log(FH2Mod*, const char*) {}
 
 int wmain(int argc, wchar_t** argv) {
-    assert(argc == 2);
+    if (argc != 2) {
+        puts("skipped: needs the FH2 executable (loader/tests/README.md)");
+        return 77;
+    }
     TrackMedia::MappedFile file;
     std::string error;
     assert(file.Open(argv[1], error));
@@ -118,9 +122,9 @@ int wmain(int argc, wchar_t** argv) {
         api.enable_hooks = api.disable_hooks = Toggle;
         api.log = Log;
         assert(bridge.Install(&api, reinterpret_cast<FH2Mod*>(1), base, error));
-        assert(hooks == 17 && !gate.Held());
+        assert(hooks == 17 && enables == 1 && !gate.Held());
         TrackDiag::Install(&api, reinterpret_cast<FH2Mod*>(1), base);
-        assert(hooks == 17 + 8);
+        assert(hooks == 17 + 27);
     }
     assert(VirtualFree(image, 0, MEM_RELEASE));
     puts("Owned FH2 executable: all 17 binding signatures, native loader/player/stateflow helpers and car release slot match; no game code executed or hooked.");

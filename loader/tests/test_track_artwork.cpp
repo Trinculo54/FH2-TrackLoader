@@ -14,7 +14,10 @@ static void Clear(FH2Mod*, const char* path) {
     assert(files.erase(path) == 1);
 }
 int wmain(int argc, wchar_t** argv) {
-    assert(argc == 2);
+    if (argc != 2) {
+        puts("skipped: needs a folder with poster.swatchbin and logo.swatchbin (loader/tests/README.md)");
+        return 77;
+    }
     std::wstring directory = argv[1];
     TrackMedia::MappedFile posterFile, logoFile;
     std::string posterHash, logoHash, error;
