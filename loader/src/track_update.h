@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <winhttp.h>
-#include <winsqlite\winsqlite3.h>
+#include "sqlite3.h"
 #include <string>
 #include <vector>
 #include <algorithm>

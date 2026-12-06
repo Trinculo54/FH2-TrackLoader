@@ -1,4 +1,4 @@
-#include "..\track_live.h"
+#include "track_live.h"
 #include <cassert>
 #include <cstdio>
 #include <limits>

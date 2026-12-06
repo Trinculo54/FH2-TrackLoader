@@ -1,4 +1,4 @@
-#include "..\track_group.h"
+#include "track_group.h"
 #include <cassert>
 #include <cstdlib>
 #include <cstdio>

@@ -1,6 +1,6 @@
 #pragma once
 #include "track_ownership.h"
-#include "..\CarPackStudio\native\include\fh2mod.h"
+#include "fh2mod.h"
 #include <memory>
 #include <mutex>
 

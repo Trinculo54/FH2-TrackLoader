@@ -1,4 +1,4 @@
-#include "..\track_flow.h"
+#include "track_flow.h"
 #include <cassert>
 #include <cstdlib>
 #include "native_group_fixture.h"

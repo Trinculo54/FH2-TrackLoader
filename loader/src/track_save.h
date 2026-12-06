@@ -1,5 +1,5 @@
 #pragma once
-#include "..\CarPackStudio\native\include\fh2mod.h"
+#include "fh2mod.h"
 #include <atomic>
 #include <cstdint>
 #include <mutex>

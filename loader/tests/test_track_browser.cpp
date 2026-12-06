@@ -1,4 +1,4 @@
-#include "../track_browser.h"
+#include "track_browser.h"
 #include <cassert>
 #include <fstream>
 

@@ -1,5 +1,5 @@
-#include "..\FH2-Mod-Platform-TrackLoader-2.9.0\include\fh2mod.h"
-#include "..\FH2-Mod-Platform-TrackLoader-2.9.0\include\fh2mod_l10n.h"
+#include "fh2mod.h"
+#include "fh2mod_l10n.h"
 #include <windows.h>
 #include <cstdio>
 #include <cstdlib>
@@ -13,25 +13,18 @@
 #include "track_media.h"
 #include "track_session.h"
 #include "track_time_weather.h"
-#ifdef TRACKLOADER_STANDALONE
 #include "track_standalone.h"
-#endif
 #include "track_mount.h"
 #include "track_browser.h"
 #include "track_browser_language.h"
 #include "track_artwork.h"
 #include "track_update.h"
-#include <winsqlite\winsqlite3.h>
+#include "sqlite3.h"
 #include <atomic>
-#pragma comment(lib, "winsqlite3.lib")
 
-#ifdef TRACKLOADER_STANDALONE
 void RegisterTrackInfoOverlay(const FH2ModApi* api, FH2Mod* mod);
 static constexpr const char* ModName = "TrackLoader";
 static TrackStandalone::Runtime g_standalone;
-#else
-static constexpr const char* ModName = "TrackLoaderCPS";
-#endif
 static constexpr const char* RuntimeInterface = "TrackLoader.RuntimeOwner";
 
 struct Track {
@@ -100,10 +93,16 @@ static void BrowserArtwork(TrackBrowser::Item& item, const std::wstring& manifes
                               posterHash, logoHash, item.poster, item.logo, error))
         Log("error: track " + std::to_string(item.id) + " artwork unavailable: " + error);
 }
+// shortcut: the released platform shows a page of a mod's own design only on a pause-menu tile, and its one tile
+// belongs to Achievements, so the browser is a page of rows under MODS > YOUR MODS until the platform has a place for
+// it. TrackBrowser's XAML is kept for then. Rows can't close the menus, so the player resumes driving after a pick.
+enum BrowserHint { HintQueued, HintRefused, HintUnavailable, HintReturnQueued, HintReturnRefused };
+static void ShowBrowserHint(int hint, uint32_t kind) {
+    if (g_api->api_version >= 10 && g_api->show_page_hint && !g_api->show_page_hint(g_mod, "Tracks", hint, kind))
+        Log("error: could not show browser travel result");
+}
 static void BrowserOpen(void*, const char*) {
     auto session = g_session.load();
-    if (!g_api->set_page_slot(g_mod, "Tracks", 1, session && session->InCustomTrack() ? 1 : 0))
-        Log("error: could not refresh browser Airport action");
     auto items = g_browser;
     {
         std::lock_guard<std::mutex> lock(g_updateMutex);
@@ -121,9 +120,43 @@ static void BrowserOpen(void*, const char*) {
                 BrowserText("current", "Up to date: {0}"), g_latestRelease);
         }
     }
-    if (!g_api->set_page_xaml(g_mod, "Tracks", TrackBrowser::Resources().c_str(),
-                              TrackBrowser::Content(items, BrowserText).c_str(), TrackBrowser::Help(BrowserText).c_str()))
-        Log("error: could not refresh browser update status");
+    // The rows only point into these strings until set_page_rows copies them.
+    std::vector<std::string> keys, values, descriptions, footers;
+    for (const auto& item : items) {
+        keys.push_back("track_" + std::to_string(item.id));
+        values.push_back(item.playable ? (item.version.empty() ? BrowserText("unknown", "Not specified") : item.version) :
+                                         BrowserText("unavailable", "Track unavailable"));
+        std::string text = TrackBrowser::Format(BrowserText("author", "Author: {0}"),
+                                                item.author.empty() ? BrowserText("unknown", "Not specified") : item.author);
+        text += ". " + (item.updateStatus.empty() ?
+            std::string(item.repository.empty() ? BrowserText("no_repo", "Updates: no GitHub repository supplied") :
+                                                  BrowserText("not_checked", "Updates: not checked")) :
+            item.updateStatus);
+        if (!item.playable)
+            text += ". " + (item.reason.empty() ? std::string(BrowserText("unavailable", "Track unavailable")) : item.reason);
+        descriptions.push_back(text);
+        footers.push_back(TrackBrowser::Format(BrowserText("id", "Track {0}"), std::to_string(item.id)));
+    }
+    std::vector<FH2PageRow> rows;
+    if (session && session->InCustomTrack()) {
+        FH2PageRow row = {sizeof row};
+        row.key = "airport";
+        row.label = BrowserText("airport", "Return to mainland Airport");
+        row.description = BrowserText("airport_description", "Ends this visit and takes you back to the mainland Airport.");
+        rows.push_back(row);
+    }
+    for (size_t i = 0; i < items.size(); ++i) {
+        FH2PageRow row = {sizeof row};
+        row.key = keys[i].c_str();
+        row.label = items[i].name.c_str();
+        row.value = values[i].c_str();
+        row.description = descriptions[i].c_str();
+        row.footer = footers[i].c_str();
+        row.style = items[i].playable ? FH2_ROW_NORMAL : FH2_ROW_DIM;
+        rows.push_back(row);
+    }
+    if (!g_api->set_page_rows(g_mod, "Tracks", rows.data(), static_cast<uint32_t>(rows.size())))
+        Log("error: could not refresh the Tracks browser");
 }
 static DWORD WINAPI CheckTrackUpdates(void*) {
     std::string tag, error;
@@ -145,115 +178,68 @@ static bool BrowserMap(TrackLive::MapState& map, std::string& error) {
     }
     return true;
 }
-static const char* BrowserTileTitle(void*, const char*) {
-    TrackLive::MapState map;
-    std::string error;
-    if (!BrowserMap(map, error)) {
-        Log("error: Tracks tile map observation: " + error);
-        return BrowserText("title", "Tracks");
-    }
-    return map.current == 542 ? BrowserText("title", "Tracks") : BrowserText("mainland", "Return to mainland");
-}
-static int BrowserReturn(int current, std::string& error) {
-    if (current == 549) return FH2_PAGE_MAINLAND;
-    auto session = g_session.load();
-    if (session && session->InCustomTrack() && session->Queue(true, error)) return FH2_PAGE_RESUME;
-    if (error.empty()) error = "return refused: no owned custom-track visit";
-    return FH2_PAGE_HANDLED;
-}
-static int BrowserTile(void*, const char*, int) {
-    TrackLive::MapState map;
-    std::string error;
-    if (BrowserMap(map, error)) {
-        if (map.current == 542) return FH2_PAGE_IGNORED;
-        const int result = BrowserReturn(map.current, error);
-        if (result != FH2_PAGE_HANDLED) return result;
-    }
-    Log("error: mainland return refused: " + error);
-    return FH2_PAGE_HANDLED;
-}
-static int BrowserButton(void*, const char*, int button) {
-    if (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB) {
-        int selected = g_api->get_page_slot(g_mod, "Tracks", 0);
-        const int count = static_cast<int>(g_browser.size());
-        selected = (selected + (button == FH2_BUTTON_LB ? count - 1 : 1)) % count;
-        if (!g_api->set_page_slot(g_mod, "Tracks", 0, selected) ||
-            !g_api->set_page_slot(g_mod, "Tracks", 2, 0))
-            Log("error: could not change browser selection");
-        return FH2_PAGE_HANDLED_SELECT;
-    }
-    if (button != FH2_BUTTON_A && button != FH2_BUTTON_Y) return FH2_PAGE_IGNORED;
+// Storm Island is left out: from its tile the modified platform started the game's own island and mainland travel,
+// which the released platform can't. The game's own Storm Island travel works as it always did.
+static void BrowserSelect(void*, const char*, const char* key) {
     auto session = g_session.load();
     std::string error;
-    bool queued = false;
-    int status = 2;
     TrackLive::MapState map;
     if (!BrowserMap(map, error)) {
         Log("error: browser travel refused: " + error);
-        if (!g_api->set_page_slot(g_mod, "Tracks", 2, 2))
-            Log("error: could not show browser travel refusal");
-        return FH2_PAGE_HANDLED;
+        ShowBrowserHint(HintRefused, FH2_HINT_FAULT);
+        return;
     }
     if (map.current != 542) {
-        const int result = BrowserReturn(map.current, error);
-        if (result != FH2_PAGE_HANDLED) return result;
-        Log("error: browser return refused: " + error);
-        return FH2_PAGE_HANDLED;
+        const bool queued = map.current != 549 && session && session->InCustomTrack() && session->Queue(true, error);
+        if (queued) Log("browser return queued; waiting for resumed free roam");
+        else {
+            if (map.current == 549) error = "return from Storm Island uses the game's own travel";
+            else if (error.empty()) error = "return refused: no owned custom-track visit";
+            Log("error: browser return refused: " + error);
+        }
+        ShowBrowserHint(queued ? HintReturnQueued : HintReturnRefused, queued ? FH2_HINT_ATTENTION : FH2_HINT_FAULT);
+        return;
     }
-    if (button == FH2_BUTTON_Y) {
+    bool queued = false;
+    int hint = HintRefused;
+    if (!strcmp(key, "airport")) {
         queued = session && session->Queue(true, error);
         if (!session) {
             std::lock_guard<std::mutex> lock(g_startupMutex);
             error = "native track runtime is unavailable (" + g_startup + ")";
         }
     } else {
-        const int selected = g_api->get_page_slot(g_mod, "Tracks", 0);
-        if (selected < 0 || static_cast<size_t>(selected) >= g_browser.size()) {
+        const TrackBrowser::Item* item = nullptr;
+        for (const auto& candidate : g_browser)
+            if ("track_" + std::to_string(candidate.id) == key) item = &candidate;
+        if (!item) {
             error = "invalid track browser selection";
+        } else if (!item->playable) {
+            error = item->reason;
+            hint = HintUnavailable;
         } else {
-            const auto& item = g_browser[selected];
-            if (item.id == 549 && item.playable) {
-                Log("browser: native Storm Island travel requested; entitlement/install checks retained");
-                return FH2_PAGE_ISLAND;
-            } else if (!item.playable) {
-                error = item.reason;
-                status = 3;
-            } else {
-                for (const auto& track : g_tracks)
-                    if (track.id == item.id && track.experimental) {
-                        queued = session && session->QueueEntry(track.id, track.arrival, track.lifecycle,
-                                                               track.restoreSavingOnReturn, track.timeWeather,
-                                                               track.pauseMap, error, track.saveDuringVisit);
-                        if (!session) {
-                            std::lock_guard<std::mutex> lock(g_startupMutex);
-                            error = "native track runtime is unavailable (" + g_startup + ")";
-                        }
-                        break;
+            for (const auto& track : g_tracks)
+                if (track.id == item->id && track.experimental) {
+                    queued = session && session->QueueEntry(track.id, track.arrival, track.lifecycle,
+                                                           track.restoreSavingOnReturn, track.timeWeather,
+                                                           track.pauseMap, error, track.saveDuringVisit);
+                    if (!session) {
+                        std::lock_guard<std::mutex> lock(g_startupMutex);
+                        error = "native track runtime is unavailable (" + g_startup + ")";
                     }
-            }
+                    break;
+                }
         }
     }
     if (!queued) Log("error: browser travel refused: " + error);
     else Log("browser travel queued; waiting for resumed free roam");
-    if (!g_api->set_page_slot(g_mod, "Tracks", 2, queued ? 1 : status))
-        Log("error: could not show browser travel result");
-    return queued ? FH2_PAGE_RESUME : FH2_PAGE_HANDLED;
+    ShowBrowserHint(queued ? HintQueued : hint, queued ? FH2_HINT_ATTENTION : FH2_HINT_FAULT);
 }
 static void RegisterBrowser() {
-    if (!g_api->add_page || !g_api->set_page_xaml || !g_api->get_page_slot ||
-        !g_api->set_page_slot || !g_api->set_page_tile_text) {
+    if (g_api->api_version < 8 || !g_api->add_page || !g_api->set_page_rows) {
         Log("error: Tracks browser requires platform page services");
         return;
     }
-    TrackBrowser::Item island;
-    island.id = 549;
-    island.name = "Storm Island";
-    island.author = "Playground Games";
-    island.version = "Native DLC";
-    island.playable = true;
-    island.poster = "/ForzaUI;component/Textures/Data_Bound/The_Island/Destinations/9.png";
-    island.logo = "/ForzaUI;component/Textures/Data_Bound/The_Island/loading_watermark.png";
-    g_browser.push_back(std::move(island));
     for (const auto& track : g_tracks) {
         TrackBrowser::Item item;
         item.id = track.id;
@@ -271,22 +257,24 @@ static void RegisterBrowser() {
     page.size = sizeof page;
     page.key = "Tracks";
     page.title = BrowserText("title", "Tracks");
-    page.description = BrowserText("description", "Storm Island and installed custom tracks.");
-    page.tile = "IslandFeatured";
-    page.tab_title = "DLC";
+    page.description = BrowserText("rows_description", "Installed custom tracks: travel to one, or back to the Airport.");
     page.on_open = BrowserOpen;
-    page.on_button = BrowserButton;
-    page.tile_title = BrowserTileTitle;
-    page.on_tile = BrowserTile;
-    if (!g_api->add_page(g_mod, &page) ||
-        !g_api->set_page_xaml(g_mod, "Tracks", TrackBrowser::Resources().c_str(),
-                              TrackBrowser::Content(g_browser, BrowserText).c_str(), TrackBrowser::Help(BrowserText).c_str())) {
+    page.on_select = BrowserSelect;
+    if (!g_api->add_page(g_mod, &page)) {
         Log("error: could not register Tracks browser; native page unavailable");
         return;
     }
-    if (!g_api->set_page_tile_text(g_mod, "Tracks", std::to_string(g_browser.size()).c_str()))
-        Log("error: Tracks browser tile text unavailable; use the local IslandFeatured platform build");
-    Log("Tracks browser registered; native UI/texture validation pending");
+    // In BrowserHint's order.
+    const char* hints[] = {
+        BrowserText("queued_rows", "Travel queued. Close the menus to drive there."),
+        BrowserText("refused", "Travel unavailable. Return to Airport first or wait for free roam."),
+        BrowserText("unavailable", "Track unavailable"),
+        BrowserText("return_queued", "Return queued. Close the menus to drive back to the Airport."),
+        BrowserText("return_refused", "Return unavailable: no custom-track visit is running."),
+    };
+    if (g_api->api_version >= 10 && g_api->set_page_hints && !g_api->set_page_hints(g_mod, "Tracks", hints, 5))
+        Log("error: Tracks browser travel results unavailable");
+    Log("Tracks browser registered under MODS > YOUR MODS; native UI validation pending");
 }
 static void StartupFailure(const std::string& error) {
     std::lock_guard<std::mutex> lock(g_startupMutex);
@@ -407,12 +395,10 @@ static DWORD WINAPI ProtectSession(void* argument) {
         return 0;
     }
     // Protection and ownership hooks must precede slow media publication.
-#ifdef TRACKLOADER_STANDALONE
     if (!g_standalone.Initialize(g_api, g_mod, g_protectedBase, g_protectionError)) {
         StartupFailure(g_protectionError);
         return 0;
     }
-#endif
     auto driver = new TrackSession::Driver;
     g_session.store(driver);
     if (!driver->Protect(g_api, g_mod, g_protectedBase, g_protectionError, g_testBypassSaveProtection))
@@ -549,16 +535,7 @@ static DWORD WINAPI StartSession(void*) {
             }))
             InstallGarageTrace();
     }
-#ifdef TRACKLOADER_STANDALONE
     const auto cooperation = g_standalone.Services();
-#else
-    auto cooperation = static_cast<const TrackVisit::Api*>(
-        g_api->get_interface(CPS_TRACK_VISIT_INTERFACE, CPS_TRACK_VISIT_VERSION));
-    if (!cooperation) {
-        StartupFailure("updated CPS TrackVisit cooperation DLL required");
-        return 0;
-    }
-#endif
     std::vector<int> detectedTrackIds;
     for (const auto& track : g_tracks) detectedTrackIds.push_back(track.id);
     auto driver = g_session.load();
@@ -975,9 +952,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
         break;
     }
     RegisterBrowser();
-#ifdef TRACKLOADER_STANDALONE
     RegisterTrackInfoOverlay(api, g_mod);
-#endif
     for (const auto& item : g_browser) {
         if (item.repository != "suderek22/FH2_TopGearDLC") continue;
         HANDLE updateThread = CreateThread(nullptr, 0, CheckTrackUpdates, nullptr, 0, nullptr);

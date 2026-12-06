@@ -1,4 +1,4 @@
-#include "..\track_binding.h"
+#include "track_binding.h"
 #include <cassert>
 #include <cstdio>
 #include <map>

@@ -81,7 +81,11 @@ overwrite the real one for all of them.
 
 - **A. No modified platform in any release.** What the loader needs goes into the platform properly, in a platform
   release: most likely a list of destinations that several mods can add entries to, and a "close the menus" result
-  for pages. Until then the browser opens as an ordinary platform page from the MODS tab.
+  for pages. Until then the browser opens as an ordinary platform page from the MODS tab. Done in the loader port
+  (6 December 2026): a page of rows under MODS > YOUR MODS > TrackLoader. A row can't close the menus, so the player
+  closes them after picking a track, and Storm Island, which the modified platform's tile sent to the game's own
+  travel, is left out. suderek's XAML browser (`track_browser.h`) is kept, with its tests, for when the platform has
+  a place for it.
 - B. Keep shipping a modified platform until the platform catches up.
 
 **Decided, 30 November 2026: A.** suderek is withdrawing his platform pull request
@@ -90,7 +94,8 @@ browser needs from the platform, so it can go into a platform release. The submo
 release.
 
 Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. **Decided,
-30 November 2026:** dropped; the standalone `TrackLoader.dll` is the one this repository builds and releases. Two of
+30 November 2026:** dropped; the standalone `TrackLoader.dll` is the one this repository builds and releases (the
+loader port removed the CPS code and renamed `TrackLoaderCPS.cpp` to `TrackLoader.cpp`). Two of
 his Python tools (`build_prop_fix.py`, `build_thumbnails.py`) use Car Pack Studio's Python package: the four files
 they need are public in suderek22/AzimuthModStudio and are copied into `world/cps/` (1 December 2026, his suggestion).
 The thumbnail tools stay optional.

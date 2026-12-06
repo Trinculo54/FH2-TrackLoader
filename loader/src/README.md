@@ -1,27 +1,28 @@
 # loader/src
 
-The DLL's sources: the entry point (`TrackLoaderCPS.cpp`), the `track_*.h` headers (media and mounts, ownership,
+The DLL's sources: the entry point (`TrackLoader.cpp`), the `track_*.h` headers (media and mounts, ownership,
 travel, saving, the browser, the pause map, the Garage, time and weather, diagnostics), three more `.cpp` files and
-the version resource.
+the version resource. `TrackLoader.cpp`, `track_info_overlay.cpp` and the resource make the DLL;
+`track_collision_*.cpp` are only built into their tests.
 
-**Moved from suderek22/FH2_TopGearDLC at 91afeb7 (TrackLoader 0.7.4), unchanged.** They are not built yet
-(`TRACKLOADER_BUILD_LOADER` is off), because as moved they still:
+**Moved from suderek22/FH2_TopGearDLC at 91afeb7 (TrackLoader 0.7.4), then ported** to the released platform and
+clang (6 December 2026):
 
-- include headers from folders beside the old repository (`..\FH2-Mod-Platform-TrackLoader-2.9.0`,
-  `..\FH2-Mod-Platform`, `..\CarPackStudio`) instead of `platform/include`;
-- use the browser fields of the modified platform (`tab_title`, `tile_title`, `on_tile`, the `IslandFeatured` tile,
-  and the page results `FH2_PAGE_ISLAND`, `FH2_PAGE_MAINLAND` and `FH2_PAGE_RESUME`), which no released platform has;
-- include `winsqlite\winsqlite3.h`, which llvm-mingw does not ship (it is used to read GitHub's release list).
+- the includes name `platform/include` (`fh2mod.h`, `fh2mod_l10n.h`) and the folder itself, not folders beside the
+  old repository;
+- only the standalone `TrackLoader.dll` is built (decided 30 November 2026): the Car Pack Studio build
+  (`TrackLoaderCPS.dll`, the code outside `#ifdef TRACKLOADER_STANDALONE`) and its include of Car Pack Studio's
+  `track_visit_api.h` are gone, and `TrackLoaderCPS.cpp` is now `TrackLoader.cpp`;
+- SQLite is compiled in from `../third_party/sqlite` instead of Windows' `winsqlite3`, which llvm-mingw doesn't ship
+  and Wine and Proton don't have;
+- the Tracks browser is a page of rows under MODS > YOUR MODS > TrackLoader (decided 30 November 2026), not the
+  modified platform's `IslandFeatured` tile and `DLC` tab. A row can't close the menus, so after A the player closes
+  them to drive there; the result shows in the page's hint line (platform 2.9.0 and later). Storm Island is left out:
+  the tile sent it to the game's own travel, which no released platform offers. `track_browser.h`, the XAML browser,
+  is kept with its tests for when the platform has a place for it.
 
-The port to the released platform and clang fixes those and turns the build on.
+Hook names and log lines still say `TrackLoaderCPS` in places (`track_binding.h`, `track_diag.h`); they are names
+only.
 
-Checked offline on 30 November 2026: with the include folders pointed at platform v2.9.1 and a stand-in sqlite
-header, clang finds only the seven uses of the modified platform's browser fields in the standalone build.
-
-Only the standalone `TrackLoader.dll` is built from here (decided 30 November 2026). The Car Pack Studio build
-(`TrackLoaderCPS.dll`, the code outside `#ifdef TRACKLOADER_STANDALONE`) is no longer needed; the port removes it,
-along with its include of Car Pack Studio's `track_visit_api.h`, which is not public. Until the port, the browser
-moves to an ordinary page on the MODS tab (decided the same day).
-
-Proposed when the code is ported: one sub-folder per area (`mount/`, `travel/`, `save/`, `browser/`, `diag/`), with
+Proposed when the code is split: one sub-folder per area (`mount/`, `travel/`, `save/`, `browser/`, `diag/`), with
 the always-on diagnostic hooks behind a setting.

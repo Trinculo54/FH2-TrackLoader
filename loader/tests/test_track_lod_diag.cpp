@@ -1,4 +1,4 @@
-#include "..\track_lod_diag.h"
+#include "track_lod_diag.h"
 #include <cassert>
 #include <string>
 #include <vector>
@@ -39,7 +39,7 @@ int main() {
     std::memcpy(descriptor + 0x70, bounds, sizeof bounds);
     std::memcpy(descriptor + 0x60, center, sizeof center);
     std::memcpy(draws.data() + index * 0x70ull + 0x10, &model, sizeof model);
-    TrackLodDiag::Activate(reinterpret_cast<uintptr_t>(presentation.data()));
+    TrackLodDiag::Activate(reinterpret_cast<uintptr_t>(presentation.data()), false);
 
     FH2Context context{};
     context.rdx = context.r15 = reinterpret_cast<uintptr_t>(descriptor);
@@ -73,7 +73,7 @@ int main() {
     TrackLodDiag::Selection(&context, reinterpret_cast<void*>(1));
     assert(logs.size() == 3 && logs[2].find("selection-single draw=3516") != std::string::npos);
     logs.pop_back();
-    TrackLodDiag::Activate(reinterpret_cast<uintptr_t>(presentation.data()));
+    TrackLodDiag::Activate(reinterpret_cast<uintptr_t>(presentation.data()), false);
     unsigned wrongModel = 27;
     std::memcpy(draws.data() + index * 0x70ull + 0x10, &wrongModel, sizeof wrongModel);
     TrackLodDiag::Selection(&context, nullptr);

@@ -1,6 +1,7 @@
 # Build output
 /build/
 /dist/
+/loader/bin/
 *.obj
 __pycache__/
 *.pyc

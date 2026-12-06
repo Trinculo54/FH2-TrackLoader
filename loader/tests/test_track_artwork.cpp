@@ -1,4 +1,4 @@
-#include "../track_artwork.h"
+#include "track_artwork.h"
 #include <cassert>
 #include <map>
 

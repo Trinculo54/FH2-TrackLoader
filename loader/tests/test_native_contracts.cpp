@@ -1,9 +1,9 @@
-#include "..\track_media.h"
-#include "..\track_group.h"
-#include "..\track_player.h"
-#include "..\track_flow.h"
-#include "..\track_diag.h"
-#include "..\track_mount.h"
+#include "track_media.h"
+#include "track_group.h"
+#include "track_player.h"
+#include "track_flow.h"
+#include "track_diag.h"
+#include "track_mount.h"
 #include <cassert>
 #include <cstdio>
 
