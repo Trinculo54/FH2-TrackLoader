@@ -1,6 +1,6 @@
 #pragma once
 #include "track_lifecycle.h"
-#include "..\CarPackStudio\native\include\fh2mod.h"
+#include "fh2mod.h"
 #include <windows.h>
 #include <bcrypt.h>
 #include <algorithm>

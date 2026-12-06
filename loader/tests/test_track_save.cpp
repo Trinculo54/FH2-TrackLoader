@@ -1,5 +1,5 @@
-#include "..\track_save.h"
-#include "..\track_target.h"
+#include "track_save.h"
+#include "track_target.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

@@ -1,4 +1,4 @@
-#include "../track_update.h"
+#include "track_update.h"
 #include <cassert>
 
 int main(int argc, char**) {

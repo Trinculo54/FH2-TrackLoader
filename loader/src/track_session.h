@@ -734,13 +734,11 @@ public:
         saveDuringVisit = saveDuringTrackVisit;
         restoreSaving = saves.TestBypass() || restoreSavingOnReturn || saveDuringVisit;
         TrackVisit::Client client{sizeof client, this, TickCallback
-#ifdef TRACKLOADER_STANDALONE
             , [](void* user) {
                 const auto self = static_cast<Driver*>(user);
                 std::lock_guard<std::mutex> lock(self->mutex);
                 return self->state == State::Driving;
             }
-#endif
         };
         char message[512] = {};
         if (!cooperation->attach(&client, message, sizeof message)) {

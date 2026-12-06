@@ -1,4 +1,4 @@
-#include "..\track_time_trial.h"
+#include "track_time_trial.h"
 #include <cassert>
 
 int main() {

@@ -1,4 +1,4 @@
-#include "..\track_media.h"
+#include "track_media.h"
 #include <shlobj.h>
 #include <shellapi.h>
 #pragma comment(lib, "shell32.lib")

@@ -85,9 +85,10 @@ game, and none may be added. A track pack is built on your own PC from your own 
 
 ## Building
 
-Nothing of the mod builds yet. The build skeleton follows the other FH2 mods: CMake with llvm-mingw, the platform as
-the `platform/` submodule, `scripts/build.sh` staging `dist/`, and CI that makes a zip and a draft release on a
-version tag. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The build follows the other FH2 mods: CMake with llvm-mingw, the platform as the `platform/` submodule,
+`scripts/build.sh` staging `dist/`, and CI that makes a zip and a draft release on a version tag. It builds
+`TrackLoader.dll` from `loader/src`; `-DTRACKLOADER_TESTS=ON` adds the loader's native tests. `loader/build.bat` is the
+same DLL with MSVC. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

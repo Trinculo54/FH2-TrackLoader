@@ -16,10 +16,10 @@ import test_visit
 
 PROJECT = Path(__file__).resolve().parents[1]
 HOST = PROJECT / "bin" / "native_host.exe"
-DLL = PROJECT / "bin" / "TrackLoaderCPS.dll"
+DLL = PROJECT / "bin" / "TrackLoader.dll"
 
 
-@unittest.skipUnless(HOST.is_file() and DLL.is_file(), "Build native_host.exe and TrackLoaderCPS.dll first")
+@unittest.skipUnless(HOST.is_file() and DLL.is_file(), "Build native_host.exe and TrackLoader.dll first")
 class CatalogRuntimeTests(unittest.TestCase):
     dll = DLL
     def setUp(self):
@@ -138,14 +138,3 @@ class CatalogRuntimeTests(unittest.TestCase):
         flow = second / "visit" / "mediaoverride" / "stateflow" / "trackloadercps_10001.xml"
         flow.write_bytes(b"corrupt")
         self.assertIn("media checksum/size mismatch", self.run_host(1))
-
-    def test_mixed_variants_do_not_publish_twice(self):
-        second = PROJECT / "bin" / ("TrackLoader.dll" if self.dll == DLL else "TrackLoaderCPS.dll")
-        self.assertTrue(second.is_file(), "Build both DLL variants first")
-        self.pack("TrackPacks", "TopGear", 10000, "TopGearCPS", "trackloadercps", "1,2,3")
-        self.assertIn("Mixed variants refused", self.run_host(1, second))
-
-
-@unittest.skipUnless((PROJECT / "bin" / "TrackLoader.dll").is_file(), "Build TrackLoader.dll first")
-class StandaloneCatalogRuntimeTests(CatalogRuntimeTests):
-    dll = PROJECT / "bin" / "TrackLoader.dll"

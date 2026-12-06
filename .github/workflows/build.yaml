@@ -5,9 +5,8 @@ name: Build
 # TrackLoader-<tag>.zip to the release with that name (a new draft if
 # there isn't one yet), unless a zip is already attached.
 #
-# While the tree is still a skeleton this passes: with no loader sources it
-# builds the platform only, and with no Python tests it runs none. A version
-# tag does need the loader to exist.
+# The loader's native tests are built here but not run: they are Windows
+# programs, so they run on Windows (loader/tests/README.md).
 
 on:
   push:
@@ -44,6 +43,15 @@ jobs:
           CMAKE_GENERATOR: Ninja
         run: ./scripts/build.sh
 
+      - name: Build the loader's native tests
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: |
+          PATH=/opt/llvm-mingw/bin:$PATH
+          cmake -S . -B build-tests -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release \
+            -DTRACKLOADER_BUILD_LOADER=OFF -DTRACKLOADER_TESTS=ON
+          cmake --build build-tests -j "$(nproc)"
+
       - name: Run the track tools' tests
         run: |
           # The Python tests that need no game files. A folder with no tests
@@ -66,12 +74,7 @@ jobs:
           done
           cmp -s dist/d3dcompiler_47.dll dist/DWrite.dll ||
             { echo "::error::dist/d3dcompiler_47.dll and dist/DWrite.dll aren't the same file."; exit 1; }
-          if [ ! -f dist/fh2-mods/TrackLoader.dll ]; then
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-              echo "::error::dist/fh2-mods/TrackLoader.dll is missing: a release needs the loader."; exit 1
-            fi
-            echo "::notice::No TrackLoader.dll yet: the loader's sources have not moved in."
-          fi
+          [ -f dist/fh2-mods/TrackLoader.dll ] || { echo "::error::dist/fh2-mods/TrackLoader.dll is missing."; exit 1; }
 
       - name: Name the build
         id: name

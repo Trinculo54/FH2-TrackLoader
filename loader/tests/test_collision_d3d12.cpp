@@ -1,4 +1,4 @@
-#include "../track_collision_d3d12.h"
+#include "track_collision_d3d12.h"
 #include <dxgi1_4.h>
 #include <cassert>
 #include <cstdio>

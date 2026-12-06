@@ -1,4 +1,4 @@
-#include "..\track_ownership.h"
+#include "track_ownership.h"
 #include "native_group_fixture.h"
 #include <cstdio>
 #include <array>

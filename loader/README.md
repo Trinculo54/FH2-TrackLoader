@@ -10,7 +10,8 @@ What it does, as it does today in TrackLoader 0.7.4:
 - mounts a pack's archives through the game's own archive mounts while the game runs;
 - travels from the mainland to a track and back to the Airport, through its own travel states;
 - keeps saves safe: a save made on a custom track loads on the mainland, with or without the mod;
-- shows the Tracks browser in the pause menu, the pause map, the Garage, and the entry time and weather.
+- shows the Tracks browser (for now a page under MODS > YOUR MODS > TrackLoader), the pause map, the Garage, and the
+  entry time and weather.
 
 What will be added from Trinculo54's side, once the container is in (see [../docs/roadmap.md](../docs/roadmap.md)):
 
@@ -19,9 +20,10 @@ What will be added from Trinculo54's side, once the container is in (see [../doc
 
 | Folder | What lives there |
 |---|---|
-| `src/` | The DLL's sources, moved from suderek's TrackLoader 0.7.4; not built until ported |
-| `tests/` | Native tests that need no game, moved from the same commit |
-| `build.bat` | suderek's MSVC build, moved unchanged; it builds from the old flat layout until the port updates it |
+| `src/` | The DLL's sources, from suderek's TrackLoader 0.7.4, ported to the released platform |
+| `tests/` | Native tests that need no game, from the same commit |
+| `third_party/sqlite/` | SQLite 3.53.4, compiled in, to read the game database and GitHub's release list |
+| `build.bat` | suderek's MSVC build of the same DLL into `bin\`; CI and releases use CMake and llvm-mingw |
 
 Rules that come with the platform (its `docs/writing-a-mod.md` has the full list): every game address is for one
 build of the game and is byte-checked before use; a failed check turns that one feature off with a log line and never

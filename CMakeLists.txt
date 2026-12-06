@@ -26,28 +26,50 @@ endif()
 add_subdirectory(platform)
 configure_file(cmake/version.h.in ${CMAKE_BINARY_DIR}/generated/fh2_version.h)
 
-# The mod: fh2-mods\TrackLoader.dll, from loader/src.
-# shortcut: off by default while loader/src holds suderek's sources as moved, unchanged: they still name his local
-# include folders and the browser fields of his modified platform. The port to the released platform turns it on.
-option(TRACKLOADER_BUILD_LOADER "Build TrackLoader.dll from loader/src" OFF)
-file(GLOB LOADER_SOURCES CONFIGURE_DEPENDS loader/src/*.cpp loader/src/*.rc)
-if(TRACKLOADER_BUILD_LOADER AND LOADER_SOURCES)
-    add_library(trackloader SHARED ${LOADER_SOURCES})
+# SQLite (public domain, loader/third_party/sqlite/VERSION.txt), to read the game database and GitHub's release
+# list. Windows has its own (winsqlite3.dll), but Wine and Proton don't.
+set(SQLITE_SRC loader/third_party/sqlite/sqlite3.c)
+if(NOT MSVC)
+    set_source_files_properties(${SQLITE_SRC} PROPERTIES COMPILE_OPTIONS "-w;-Os")
+endif()
+set_source_files_properties(${SQLITE_SRC} PROPERTIES
+    COMPILE_DEFINITIONS "SQLITE_OMIT_LOAD_EXTENSION;SQLITE_DEFAULT_MEMSTATUS=0")
+add_library(trackloader_sqlite STATIC ${SQLITE_SRC})
+target_include_directories(trackloader_sqlite PUBLIC loader/third_party/sqlite)
+
+# The mod: fh2-mods\TrackLoader.dll, from loader/src. track_collision_*.cpp are only built into their tests.
+option(TRACKLOADER_BUILD_LOADER "Build TrackLoader.dll from loader/src" ON)
+if(TRACKLOADER_BUILD_LOADER)
+    add_library(trackloader SHARED
+        loader/src/TrackLoader.cpp
+        loader/src/track_info_overlay.cpp
+        loader/src/track_version.rc)
     target_include_directories(trackloader PRIVATE loader/src ${CMAKE_BINARY_DIR}/generated)
-    target_link_libraries(trackloader PRIVATE fh2mod_api)
-    set_target_properties(trackloader PROPERTIES OUTPUT_NAME TrackLoader PREFIX "")
-else()
-    message(STATUS "Not building TrackLoader.dll yet: building the platform only.")
+    target_link_libraries(trackloader PRIVATE fh2mod_api trackloader_sqlite winhttp d3d11 dxgi user32 gdi32)
+    # C++17, as suderek's build.bat: from C++20 u8"" literals are char8_t, which his string tables don't take.
+    set_target_properties(trackloader PROPERTIES OUTPUT_NAME TrackLoader PREFIX "" CXX_STANDARD 17)
 endif()
 
-# The loader's native tests: cmake -DTRACKLOADER_TESTS=ON. To be filled from suderek's tests/test_track_*.cpp.
+# The loader's native tests: cmake -DTRACKLOADER_TESTS=ON, one program per loader/tests/test_*.cpp, plus native_host,
+# a stand-in host that loads the built DLL for world/tests/test_catalog_runtime.py (loader/tests/README.md).
 option(TRACKLOADER_TESTS "Build the loader's tests" OFF)
 if(TRACKLOADER_TESTS)
-    file(GLOB LOADER_TESTS CONFIGURE_DEPENDS loader/tests/*.cpp)
+    file(GLOB LOADER_TESTS CONFIGURE_DEPENDS loader/tests/test_*.cpp loader/tests/native_host.cpp)
     foreach(test_source ${LOADER_TESTS})
         get_filename_component(test_name ${test_source} NAME_WE)
         add_executable(${test_name} ${test_source})
-        target_include_directories(${test_name} PRIVATE loader/src)
-        target_link_libraries(${test_name} PRIVATE fh2mod_api)
+        target_include_directories(${test_name} PRIVATE loader/src loader/tests ${CMAKE_BINARY_DIR}/generated)
+        target_link_libraries(${test_name} PRIVATE fh2mod_api trackloader_sqlite winhttp d3d11 d3d12 dxgi d3dcompiler
+                              user32 gdi32 shell32 ole32)
+        set_target_properties(${test_name} PROPERTIES CXX_STANDARD 17)
+        # The tests are asserts: keep them in a Release build.
+        target_compile_options(${test_name} PRIVATE "$<IF:$<BOOL:${MSVC}>,/UNDEBUG,-UNDEBUG>")
+        file(READ ${test_source} test_text)
+        if(NOT MSVC AND test_text MATCHES "wmain")
+            target_link_options(${test_name} PRIVATE -municode)
+        endif()
     endforeach()
+    target_sources(test_trackloader PRIVATE loader/src/track_info_overlay.cpp)
+    target_sources(test_collision_3d PRIVATE loader/src/track_collision_3d.cpp)
+    target_sources(test_collision_d3d12 PRIVATE loader/src/track_collision_d3d12.cpp)
 endif()

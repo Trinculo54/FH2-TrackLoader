@@ -1,5 +1,4 @@
-#define TRACKLOADER_STANDALONE
-#include "..\track_standalone.h"
+#include "track_standalone.h"
 #include <cassert>
 #include <thread>
 

@@ -1,4 +1,4 @@
-﻿#include "..\TrackLoaderCPS.cpp"
+﻿#include "TrackLoader.cpp"
 #include <cassert>
 
 static FH2ModInfo g_info;

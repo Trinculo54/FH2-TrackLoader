@@ -1,4 +1,4 @@
-#include "..\track_target.h"
+#include "track_target.h"
 #include <cassert>
 #include <cstdio>
 #include <limits>

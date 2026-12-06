@@ -1,9 +1,11 @@
-﻿#include "..\..\FH2-Mod-Platform\include\fh2mod.h"
+﻿#include "fh2mod.h"
 #include <windows.h>
 #include <cassert>
 #include <cstdio>
+#include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 
 static std::map<std::string, FH2CommandFn> commands;
 static int handle;
@@ -15,32 +17,32 @@ static unsigned registrations;
 static HANDLE startupFailed;
 static HANDLE codeRequested;
 static FH2Page browserPage = {};
-static std::map<int, int> browserSlots;
-static std::string browserContent;
+static std::vector<std::string> browserRows;
+static unsigned browserRefusals;
 static int AddPage(FH2Mod*, const FH2Page* page) {
-    assert(!strcmp(page->key, "Tracks") && !strcmp(page->tile, "IslandFeatured"));
-    assert(!strcmp(page->tab_title, "DLC") && page->size == sizeof *page);
+    assert(!strcmp(page->key, "Tracks") && !page->tile && page->size == sizeof *page);
     browserPage = *page;
     return 1;
 }
-static int SetXaml(FH2Mod*, const char* key, const char* resources, const char* content, const char*) {
-    assert(!strcmp(key, "Tracks") && strstr(resources, "TrackLoader_Thumbnail"));
-    browserContent = content;
-    assert(browserContent.find("Storm Island") < browserContent.find("Top Gear"));
-    assert(strstr(content, "x:Name=\"FirstItem\"") && strstr(content, "Mode=TwoWay"));
+static int SetRows(FH2Mod*, const char* key, const FH2PageRow* rows, uint32_t count) {
+    assert(!strcmp(key, "Tracks"));
+    browserRows.clear();
+    for (uint32_t i = 0; i < count; ++i) {
+        assert(rows[i].size == sizeof *rows && rows[i].key && rows[i].label);
+        assert(!strcmp(rows[i].key, "airport") || !strncmp(rows[i].key, "track_", 6));
+        browserRows.push_back(rows[i].key);
+    }
     return 1;
 }
-static int SetSlot(FH2Mod*, const char*, int slot, int value) { browserSlots[slot] = value; return 1; }
-static int GetSlot(FH2Mod*, const char*, int slot) { return browserSlots[slot]; }
-static int TileText(FH2Mod*, const char*, const char*) { return 1; }
 static FH2Mod* Register(const FH2ModInfo* info) {
-    assert(!strcmp(info->name, "TrackLoaderCPS") || !strcmp(info->name, "TrackLoader"));
+    assert(!strcmp(info->name, "TrackLoader"));
     assert(info->offline_only == 1);
     ++registrations;
     return reinterpret_cast<FH2Mod*>(&handle);
 }
 static void Log(FH2Mod*, const char* line) {
     printf("%s\n", line);
+    if (strstr(line, "error: browser travel refused")) ++browserRefusals;
     if (startupFailed && strstr(line, "experimental native startup failed")) SetEvent(startupFailed);
 }
 static int SetFile(FH2Mod*, const char* path, const void* data, size_t size) {
@@ -114,10 +116,7 @@ int wmain(int argc, wchar_t** argv) {
     api.log = Log;
     api.add_command = AddCommand;
     api.add_page = AddPage;
-    api.set_page_xaml = SetXaml;
-    api.get_page_slot = GetSlot;
-    api.set_page_slot = SetSlot;
-    api.set_page_tile_text = TileText;
+    api.set_page_rows = SetRows;
     if (experimental || disarmed) {
         startupFailed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         assert(startupFailed);
@@ -148,16 +147,11 @@ int wmain(int argc, wchar_t** argv) {
     }
     assert(init(&api) == 0);
     assert(commands.size() == 5);
-    assert(browserPage.on_open && browserPage.on_button && browserPage.tile_title && browserPage.on_tile);
+    assert(browserPage.on_open && browserPage.on_select);
     browserPage.on_open(nullptr, "Tracks");
-    assert(browserSlots[1] == 0);
-    assert(browserPage.on_button(nullptr, "Tracks", FH2_BUTTON_B) == FH2_PAGE_IGNORED);
-    browserPage.on_button(nullptr, "Tracks", FH2_BUTTON_A);
-    assert(browserSlots[2] == 2);  // No native map in this host: fail closed rather than travel.
-    browserPage.on_button(nullptr, "Tracks", FH2_BUTTON_RB);
-    assert(browserSlots[0] == (catalogTest && _wtoi(argv[4]) == 0 ? 0 : 1));
-    browserPage.on_button(nullptr, "Tracks", FH2_BUTTON_LB);
-    assert(browserSlots[0] == 0);
+    assert(std::find(browserRows.begin(), browserRows.end(), "airport") == browserRows.end());
+    browserPage.on_select(nullptr, "Tracks", browserRows.empty() ? "track_10000" : browserRows[0].c_str());
+    assert(browserRefusals == 1);  // No native map in this host: fail closed rather than travel.
     if (disarmed) {
         assert(files == 0 && sqlCalls == 0);
         assert(WaitForSingleObject(codeRequested, 0) == WAIT_TIMEOUT);

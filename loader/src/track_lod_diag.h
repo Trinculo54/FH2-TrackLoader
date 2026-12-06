@@ -1,5 +1,5 @@
 #pragma once
-#include "..\FH2-Mod-Platform\include\fh2mod.h"
+#include "fh2mod.h"
 #include "track_ownership.h"
 #include <atomic>
 #include <cmath>
