@@ -19,7 +19,10 @@ static void Log(FH2Mod*, const char* text) { puts(text); }
 
 int wmain(int argc, wchar_t** argv) {
     bool visit = argc == 5 && !wcscmp(argv[4], L"visit");
-    assert(argc == 3 || argc == 4 || visit);
+    if (argc != 3 && argc != 4 && !visit) {
+        puts("skipped: needs a built media folder and its catalogue SHA-256 (loader/tests/README.md)");
+        return 77;
+    }
     std::string expected;
     for (const wchar_t* p = argv[2]; *p; ++p) {
         assert((*p >= L'0' && *p <= L'9') || (*p >= L'a' && *p <= L'f'));

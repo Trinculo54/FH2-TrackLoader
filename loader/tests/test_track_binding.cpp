@@ -126,7 +126,11 @@ static int Enable(FH2Mod*, FH2Hook* hook) {
     ++enabled;
     return !failEnable;
 }
-static int Disable(FH2Mod*, FH2Hook* hook) { assert(!hook); ++disabled; return 1; }
+static int Disable(FH2Mod*, FH2Hook* hook) {
+    assert(!hook || hook == reinterpret_cast<FH2Hook*>(1));
+    ++disabled;
+    return 1;
+}
 static void Component(unsigned char* component, const char* target) {
     uintptr_t vtable = gameBase + TrackBinding::MachineVtable;
     memcpy(component, &vtable, sizeof vtable);
@@ -215,9 +219,9 @@ int main(int argc, char** argv) {
     }
     if (!strcmp(mode, "registration")) failRegistration = 4;
     bool installed = bridge.Install(&api, mod, gameBase, error);
-    assert(registered == 17 && enabled == 0);
+    assert(registered == 17 && enabled == 1);  // The profile observer goes live during Install.
     if (!strcmp(mode, "registration")) {
-        assert(!installed && !bridge.Enable(error) && logs == 1 && enabled == 0);
+        assert(!installed && !bridge.Enable(error) && logs == 1 && enabled == 1 && disabled == 1);
         return 0;
     }
     assert(installed);
@@ -226,7 +230,7 @@ int main(int argc, char** argv) {
         assert(bridge.SetGroupPreparation(PrepareGroup, reinterpret_cast<void*>(1), error));
     if (!strcmp(mode, "enable") || !strcmp(mode, "session-enable")) {
         failEnable = true;
-        assert(!bridge.Enable(error, session) && enabled == 1 && disabled == 1 && logs == 1);
+        assert(!bridge.Enable(error, session) && enabled == 2 && disabled == 1 && logs == 1);
         assert(gate.SessionOnly() == session && gate.Held() == session);
         return 0;
     }

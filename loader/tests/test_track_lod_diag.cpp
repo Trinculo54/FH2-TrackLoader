@@ -60,7 +60,7 @@ int main() {
     TrackLodDiag::Entry(&context, nullptr);
     TrackLodDiag::Selection(&context, nullptr);
     assert(logs.size() == 2);
-    assert(logs[0].find("draw=3516 model=26") != std::string::npos);
+    assert(logs[0].find("track=TopGearCPS draw=3516 flags=") != std::string::npos);
     assert(logs[0].find("bands=100/200/350/5000") != std::string::npos);
     assert(logs[0].find("obb-center=-204.09/1.65/271.69") != std::string::npos);
     assert(logs[1].find("distance=900.000 band=3 rejected=1 view=1.0/2.0/3.0 scale=1.0000") != std::string::npos);
@@ -71,7 +71,7 @@ int main() {
     TrackLodDiag::Selection(&context, nullptr);
     assert(logs.size() == 2);
     TrackLodDiag::Selection(&context, reinterpret_cast<void*>(1));
-    assert(logs.size() == 3 && logs[2].find("selection-single draw=3516") != std::string::npos);
+    assert(logs.size() == 3 && logs[2].find("selection-single track=TopGearCPS draw=3516") != std::string::npos);
     logs.pop_back();
     TrackLodDiag::Activate(reinterpret_cast<uintptr_t>(presentation.data()), false);
     unsigned wrongModel = 27;

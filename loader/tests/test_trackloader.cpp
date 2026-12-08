@@ -28,7 +28,10 @@ int wmain(int argc, wchar_t** argv) {
     FH2ModApi api = {};
     api.size = sizeof api;
     api.api_version = 9;
-    assert(argc == 2 || argc == 3);
+    if (argc != 2 && argc != 3) {
+        puts("skipped: needs an Azimuth folder with a built pack (loader/tests/README.md)");
+        return 77;
+    }
     api.azimuth_dir = argv[1];
     api.game_dir = L"C:\\Test\\Mount";
     api.register_mod = Register;

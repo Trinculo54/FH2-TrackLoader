@@ -69,6 +69,26 @@ if(TRACKLOADER_TESTS)
             target_link_options(${test_name} PRIVATE -municode)
         endif()
     endforeach()
+    # ctest --test-dir <build>. A test whose inputs aren't given exits 77, which ctest reports as skipped. The inputs:
+    # -DTRACKLOADER_GAME_EXE=<FH2 exe> for test_native_contracts, and -DTRACKLOADER_TEST_ARGS_<test>="a;b" for the
+    # others (loader/tests/README.md).
+    set(TRACKLOADER_GAME_EXE "" CACHE FILEPATH "forza_durango_release_final.exe, for test_native_contracts")
+    set(TRACKLOADER_TEST_ARGS_test_native_contracts ${TRACKLOADER_GAME_EXE})
+    enable_testing()
+    foreach(test_source ${LOADER_TESTS})
+        get_filename_component(test_name ${test_source} NAME_WE)
+        if(test_name STREQUAL "native_host")
+            continue()
+        endif()
+        add_test(NAME ${test_name} COMMAND ${test_name} ${TRACKLOADER_TEST_ARGS_${test_name}})
+        set_tests_properties(${test_name} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+    foreach(mode signature cleanup-signature parser-signature direct-save-signature job-signature profile-signature
+                 registration enable session session-enable session-release preparation-missing preparation-failure
+                 deferred destroy duplicate duplicate-launch flow missing ownership-failure prelaunch-update
+                 reject-launch thread)
+        add_test(NAME test_track_binding_${mode} COMMAND test_track_binding ${mode})
+    endforeach()
     target_sources(test_trackloader PRIVATE loader/src/track_info_overlay.cpp)
     target_sources(test_collision_3d PRIVATE loader/src/track_collision_3d.cpp)
     target_sources(test_collision_d3d12 PRIVATE loader/src/track_collision_d3d12.cpp)
