@@ -2,6 +2,8 @@ import copy
 import struct
 import unittest
 
+from build_dunsfold_073_media import repair_placement_lods
+from build_dunsfold_073_mirrors import apply_model_settings, enable_mirror
 from fh2_pvs import read_root60, write_root60
 from fh2_world import draw_placements60, draw_lod_metadata, migrate_draws60, read_draw_placements60
 from test_source_world import placement
@@ -38,6 +40,60 @@ def root_fixture():
 
 
 class NativeRootTests(unittest.TestCase):
+    def test_mirror_settings_select_exact_source_models(self):
+        def draw(model, flags):
+            raw = bytearray(placement(0))
+            struct.pack_into("<Q", raw, 4, flags)
+            return {"model_id": model, "source_record": raw.hex()}
+
+        root = {"primary_draws": [draw(1000 + i, 0x0FFF0004) for i in range(783)]
+                + [draw(i, 4) for i in range(205)] + [draw(999, 4)]}
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            apply_model_settings(copy.deepcopy(root), list(range(204)) + [998])
+        with self.assertRaisesRegex(ValueError, "Invalid"):
+            apply_model_settings(copy.deepcopy(root), list(range(204)) + [0])
+        self.assertEqual(apply_model_settings(root, list(range(205))), 988)
+        flags = [struct.unpack_from("<Q", bytes.fromhex(row["source_record"]), 4)[0]
+                 for row in root["primary_draws"]]
+        self.assertTrue(all(value & 8 for value in flags[:-1]))
+        self.assertFalse(flags[-1] & 8)
+
+    def test_mirror_selection_checks_identity_and_does_not_change_other_flags(self):
+        raw = bytearray(placement(0))
+        struct.pack_into("<Q", raw, 4, 0x1234)
+        draws = [{"model_id": 7, "source_record": raw.hex()}]
+        with self.assertRaisesRegex(ValueError, "source draw"):
+            enable_mirror(draws, 0, 8)
+        enable_mirror(draws, 0, 7)
+        updated = bytes.fromhex(draws[0]["source_record"])
+        self.assertEqual(struct.unpack_from("<Q", updated, 4)[0], 0x123C)
+        self.assertEqual(updated[:4] + updated[12:], raw[:4] + raw[12:])
+        with self.assertRaisesRegex(ValueError, "already enabled"):
+            enable_mirror(draws, 0, 7)
+
+    def test_placement_lods_use_real_spacing_and_leave_ambiguous_links(self):
+        def draw(model, position, metadata):
+            return {"model_id": model, "position": position, "rotation_rows": [1, 0, 0],
+                    "metadata": metadata}
+        root = {"groups": [
+            {"references": [0, 1, 1, 1]},
+            {"references": [0, 1, 1, 1]},
+            {"references": [0xFFFFFFFF] * 4},
+        ], "primary_draws": [
+            draw(0, [0, 0, 0], "00010101"),
+            draw(2, [0, 0, 0], "00000000"),
+            draw(1, [0, 0, 0], "ff000000"),
+            draw(0, [9, 0, 0], "00010101"),
+            draw(1, [9, 0, 0], "ff000000"),
+            draw(1, [9, 0, 0], "ff000000"),
+        ]}
+        changed, unresolved = repair_placement_lods(root)
+        self.assertEqual(changed, 4)
+        self.assertGreater(unresolved, 0)
+        self.assertEqual([row["metadata"] for row in root["primary_draws"]],
+                         ["00020202", "00000000", "fe000000",
+                          "00010101", "ff000000", "ff000000"])
+
     def test_grouped_lod_offsets_match_stock_signed_band_selection(self):
         groups = [{"references": [0, 1, 2, 3]} for _ in range(4)]
         self.assertEqual([draw_lod_metadata(i, groups) for i in range(4)],

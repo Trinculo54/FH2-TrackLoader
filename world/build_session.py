@@ -11,6 +11,7 @@ import shutil
 from build_dlc import connect_readonly, registration, verify_registration
 from build_media import validate_media
 from build_visit import lifecycle_paths, validate_lifecycle_namespace
+from verify_dunsfold_registration import verify_in_memory
 
 VISIT_PATHS = lifecycle_paths()
 DEFAULT_TIME_WEATHER = (13.5, True, 0, 0, 0)
@@ -61,7 +62,7 @@ def validate_time_weather(preset):
 def build(media, visit, database, source_database, output, arrival_position=None, arrival_facing=None,
           restore_saving_on_return=False, track_id=10000, environment_id=10000,
           display_name="Dunsfold Aerodrome", source_media_name="topgear",
-          time_weather=DEFAULT_TIME_WEATHER, save_during_visit=False):
+          time_weather=DEFAULT_TIME_WEATHER, save_during_visit=False, dunsfold_profile=False):
     media, visit, output = map(lambda p: Path(p).resolve(), (media, visit, output))
     time_weather = validate_time_weather(time_weather)
     # Saving on the track implies saving after return; saves taken there are sanitized to the mainland.
@@ -106,8 +107,11 @@ def build(media, visit, database, source_database, output, arrival_position=None
     with closing(connect_readonly(database)) as target, closing(connect_readonly(source_database)) as source:
         sql, track, environment, _ = registration(
             target, source, track_id, environment_id, name, experimental=True,
-            display_name=display_name, source_media_name=source_media_name)
+            display_name=display_name, source_media_name=source_media_name,
+            dunsfold_profile=dunsfold_profile)
         verify_registration(target, sql, track, environment)
+        if dunsfold_profile:
+            verify_in_memory(target, sql)
     output.mkdir(parents=True)
     shutil.copytree(media, output / "media")
     shutil.copytree(visit, output / "visit")
@@ -188,6 +192,8 @@ if __name__ == "__main__":
                         help="Opt in to saving after verified return without a career-state audit")
     parser.add_argument("--save-during-visit", action="store_true",
                         help="Keep native saving on, including on the track (saves resume at the mainland Airport)")
+    parser.add_argument("--dunsfold-074-profile", action="store_true",
+                        help="Generate the exact preserved Dunsfold 0.7.4 experimental registration SQL")
     parser.add_argument("--no-time-weather", action="store_true",
                         help="Do not apply the default Top Gear time/weather preset on entry")
     parser.add_argument("--entry-time-hours", type=float, default=DEFAULT_TIME_WEATHER[0])
@@ -202,5 +208,5 @@ if __name__ == "__main__":
           None if args.no_time_weather else (
               args.entry_time_hours, not args.no_freeze_entry_time,
               args.atmosphere, args.rain, args.environment),
-          args.save_during_visit)
+          args.save_during_visit, args.dunsfold_074_profile)
     print("Built persistent experimental package; in-game rendering/driving are not yet validated.")

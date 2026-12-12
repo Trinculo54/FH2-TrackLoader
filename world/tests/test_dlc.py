@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from build_dlc import build, registration, verify_registration
+from verify_dunsfold_registration import IDENTITIES, verify_in_memory
 
 
 def database(path, source=False):
@@ -73,6 +74,18 @@ class LocalDLCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Boolean"):
             registration(self.target, self.source, experimental=1)
 
+    def test_dunsfold_profile_requires_experimental_boolean(self):
+        with self.assertRaisesRegex(ValueError, "experimental"):
+            registration(self.target, self.source, dunsfold_profile=True)
+        with self.assertRaisesRegex(ValueError, "explicitly Boolean"):
+            registration(self.target, self.source, experimental=True, dunsfold_profile=1)
+
+    def test_dunsfold_profile_rejects_other_track_identities(self):
+        for kwargs in ({"track_id": 10001}, {"environment_id": 10001},
+                       {"source_media_name": "another_track"}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "0.7.4 Dunsfold profile"):
+                registration(self.target, self.source, experimental=True, dunsfold_profile=True, **kwargs)
+
     def test_runtime_conflict_rolls_back_without_touching_stock(self):
         sql, _, _, _ = registration(self.target, self.source)
         self.target.execute("UPDATE Tracks SET MediaName='topgearcps'")
@@ -82,6 +95,13 @@ class LocalDLCTests(unittest.TestCase):
         self.target.rollback()
         self.assertEqual(self.target.execute("SELECT COUNT(*) FROM Environments").fetchone()[0], 1)
         self.assertEqual(self.target.execute("SELECT COUNT(*) FROM Tracks").fetchone()[0], 1)
+
+    def test_registration_verification_includes_other_native_tables(self):
+        self.target.execute("CREATE TABLE Auxiliary (id INTEGER PRIMARY KEY)")
+        self.target.commit()
+        sql, track, environment, _ = registration(self.target, self.source)
+        self.assertTrue(verify_registration(
+            self.target, sql + "\nSELECT COUNT(*) FROM Auxiliary;\n", track, environment))
 
     def test_environment_conflict_and_missing_templates_fail_before_build(self):
         self.target.execute("UPDATE Environments SET Id=10000")
@@ -113,6 +133,29 @@ class LocalDLCTests(unittest.TestCase):
         self.assertEqual(source_before, (self.path / "fm5.slt").read_bytes())
         with self.assertRaises(ValueError):
             build(self.path / "fh2.slt", self.path / "fm5.slt", output)
+
+
+class DunsfoldRegistrationTests(unittest.TestCase):
+    def test_in_memory_validation_checks_idempotence_and_conflict_rollback(self):
+        source = sqlite3.connect(":memory:")
+        self.addCleanup(source.close)
+        statements = []
+        for table, (column, identity) in IDENTITIES.items():
+            source.execute(f'CREATE TABLE "{table}" ("{column}" INTEGER PRIMARY KEY, "Name" TEXT)')
+            source.execute(f'INSERT INTO "{table}" VALUES (1, ?)', ("stock",))
+            statements.append(f'INSERT OR IGNORE INTO "{table}" VALUES ({identity}, \'custom\');')
+        source.commit()
+        guard = ("CREATE TEMP TABLE guard (ok INTEGER CHECK(ok=1));\n"
+                 "INSERT INTO guard SELECT NOT EXISTS "
+                 "(SELECT 1 FROM Events WHERE Id=900000 AND Name<>'custom');\n")
+        sql = guard + "\n".join(statements) + "\nDROP TABLE guard;"
+        verify_in_memory(source, sql)
+        self.assertEqual(source.execute("SELECT COUNT(*) FROM Events").fetchone()[0], 1)
+        with self.assertRaisesRegex(ValueError, "conflicting event"):
+            verify_in_memory(source, "\n".join(statements))
+        with self.assertRaisesRegex(ValueError, "Unexpected registration"):
+            verify_in_memory(source, guard + "DELETE FROM Tracks;\n" + "\n".join(statements) +
+                             "\nDROP TABLE guard;")
 
 
 if __name__ == "__main__":

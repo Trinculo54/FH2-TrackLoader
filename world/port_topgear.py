@@ -169,7 +169,7 @@ def audit(source, target, track_id):
 
 
 def stage(report, output):
-    source = Path(report["source"])
+    source = Path(report["source"]).resolve()
     output = Path(output).resolve()
     if output == source or source in output.parents or output in source.parents:
         raise ValueError("Staging output must be separate from the source")

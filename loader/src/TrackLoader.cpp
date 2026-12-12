@@ -1,6 +1,7 @@
 #include "fh2mod.h"
 #include "fh2mod_l10n.h"
 #include <windows.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cerrno>
@@ -896,7 +897,7 @@ static void DiscoverTracks(const std::wstring& root) {
 }
 
 FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
-    if (!api || api->api_version < 10 || api->size < sizeof(FH2ModApi)) return 0;
+    if (!api || api->api_version < 10 || api->size < offsetof(FH2ModApi, add_page_text)) return 0;
     g_api = api;
     FH2ModInfo info = {};
     info.size = sizeof info;

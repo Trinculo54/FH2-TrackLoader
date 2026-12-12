@@ -73,6 +73,7 @@ int wmain(int argc, wchar_t** argv) {
     assert(!TrackMedia::VisitPath("EntityModel\\entities_trackloadercps_unapproved.xml"));
     TrackMedia::Package corrupt;
     assert(!corrupt.Prepare(argv[3], "TopGearCPS", expected, error, visit));
+    assert(error.find("media checksum/size mismatch: ") == 0);
     assert(corrupt.Count() == 0);
     assert(writes == static_cast<int>(package.Count()));
     if (!visit) {
@@ -101,8 +102,8 @@ int wmain(int argc, wchar_t** argv) {
         TrackMedia::Package first;
         assert(first.Prepare(argv[1], "TopGearCPS", expected, error));
         const std::vector<std::string> archives = first.ArchivePaths();
-        assert(archives.size() == 3 && archives.front() == "game:\\media\\tracks\\topgearcps\\bin.zip" &&
-               archives.back() == "game:\\media\\tracks\\topgearcps\\geochunk1.minizip");
+        assert(std::find(archives.begin(), archives.end(), "game:\\media\\tracks\\topgearcps\\bin.zip") != archives.end());
+        assert(std::find(archives.begin(), archives.end(), "game:\\media\\tracks\\topgearcps\\geochunk0.minizip") != archives.end());
         assert(first.PublishTo(&api, owner, mount, error));
         assert(!exists(direct) && exists(foreign + L"\\bin.zip"));
         // Archives mount at runtime; a boot-time zipmanifest.xml override would always be one launch stale.

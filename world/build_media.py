@@ -113,17 +113,48 @@ def chunk_keys(directory, index):
     return keys, archive
 
 
+def validate_bin(root, media_name, names, read):
+    members = {name.replace("\\", "/").casefold(): name for name in names}
+    if len(members) != len(names):
+        raise ValueError("Duplicate case-insensitive shader archive member")
+
+    def member(name):
+        key = name.replace("\\", "/").casefold()
+        if key not in members:
+            raise ValueError("Native bin resource is missing: " + name)
+        return members[key]
+
+    prefix = "game:\\media\\tracks\\" + media_name + "\\bin\\"
+    for shader in root["shaders"]:
+        if not shader["path"].casefold().startswith(prefix.casefold()):
+            raise ValueError("Native shader escapes the map namespace")
+        name = shader["path"][len(prefix):]
+        program_members(name, shader_scenes(read(member(name))), names)
+    for material in root["materials"]:
+        if not material["path"].casefold().startswith(prefix.casefold()):
+            raise ValueError("Native material escapes the map namespace")
+        member(material["path"][len(prefix):])
+    member(media_name + ".stx.bin")
+
+
 def validate_media(directory, media_name, arrival_report=None, *, zone_chunk_geometry=False):
     root = read_root60((directory / "ribbon_00" / (media_name + "_00.pvs")).read_bytes())
     grid = read_hex((directory / "ribbon_00" / (media_name + "out_00.hex")).read_bytes())
     count = root["zone_count"]
     if count != len(grid["coordinates"]) or root["secondary_draws"]:
         raise ValueError("Native spatial/root placement configuration disagrees")
-    maps = [chunk_keys(directory, index) for index in range(3)]
-    geometry, physics = set(maps[0][0]), set(maps[2][0])
+    single_chunk = not any((directory / f"{name}{index}{suffix}").exists()
+                           for index in (1, 2)
+                           for name, suffix in (("ChunkMap", ".dat"), ("GeoChunk", ".minizip")))
+    maps = [chunk_keys(directory, index) for index in range(1 if single_chunk else 3)]
+    geometry = set(maps[0][0])
+    physics_map = maps[0] if single_chunk else maps[2]
+    zone_map = maps[0] if single_chunk else maps[1]
+    physics = {key for key in physics_map[0] if key >> 24 == 1} if single_chunk else set(physics_map[0])
     zone_keys = [0x0C000000 | index for index in range(count)]
-    zone_entries = maps[1][0]
-    if zone_chunk_geometry:
+    zone_entries = ([key for key in zone_map[0] if key >> 24 == 12]
+                    if single_chunk else zone_map[0])
+    if zone_chunk_geometry and not single_chunk:
         base_indexes = {key: index for index, key in enumerate(maps[0][0])}
         for index, key in enumerate(zone_entries):
             if key in base_indexes and maps[1][1].read(index) != maps[0][1].read(base_indexes[key]):
@@ -140,11 +171,13 @@ def validate_media(directory, media_name, arrival_report=None, *, zone_chunk_geo
         raise ValueError("Native physics templates are not densely bound")
     collision_points = []
     collision_cells = []
-    for index in range(len(maps[2][0])):
-        collision = read_physics(maps[2][1].read(index))
+    for index, key in enumerate(physics_map[0]):
+        if key not in physics:
+            continue
+        collision = read_physics(physics_map[1].read(index))
         collision_points.extend(row[:3] for row in collision["vertices"])
         if arrival_report is not None:
-            collision_cells.append({"index": index, "vertices": collision["vertices"],
+            collision_cells.append({"index": key & 0xFFFFFF, "vertices": collision["vertices"],
                                     "triangles": [{"vertices": row[2:5], "flags": (row[0] << 24) | (row[1] << 16)}
                                                   for row in collision["triangles"]]})
     if arrival_report is not None:
@@ -165,8 +198,8 @@ def validate_media(directory, media_name, arrival_report=None, *, zone_chunk_geo
         raise ValueError("Native collision root/template ordinals disagree")
     nodes = [{"index": index, "key": 0x0C000000 | index} for index in range(count)]
     nodes += [{"index": count + index, "key": 0x01000000 | index} for index in range(physics_count)]
-    active_indexes = {key: index for index, key in enumerate(maps[1][0])}
-    zones = [read_pvs_zone60(maps[1][1].read(active_indexes[key])) for key in zone_keys]
+    active_indexes = {key: index for index, key in enumerate(zone_map[0])}
+    zones = [read_pvs_zone60(zone_map[1].read(active_indexes[key])) for key in zone_keys]
     validate_bindings(zones, lookup, nodes, physics_count)
     visible = set()
     for zone in zones:
@@ -191,25 +224,18 @@ def validate_media(directory, media_name, arrival_report=None, *, zone_chunk_geo
     if root["header_fields"][1] < len(nodes):
         raise ValueError("Native root runtime-node capacity is insufficient")
     assignments = (directory / "ChunkAssign.dat").read_bytes()
-    if assignments != struct.pack("<2I", 100, count) + struct.pack("<%dI" % count, *([1] * count)):
+    expected_chunk = 0 if single_chunk else 1
+    if assignments != struct.pack("<2I", 100, count) + struct.pack("<%dI" % count, *([expected_chunk] * count)):
         raise ValueError("Native chunk assignments disagree")
-    names = [str(path.relative_to(directory / "bin")) for path in (directory / "bin").rglob("*")
-             if path.is_file()]
-    for shader in root["shaders"]:
-        prefix = "game:\\media\\tracks\\" + media_name + "\\bin\\"
-        if not shader["path"].casefold().startswith(prefix.casefold()):
-            raise ValueError("Native shader escapes the map namespace")
-        name = shader["path"][len(prefix):]
-        data = (directory / "bin" / Path(PureWindowsPath(name))).read_bytes()
-        program_members(name, shader_scenes(data), names)
-    for material in root["materials"]:
-        prefix = "game:\\media\\tracks\\" + media_name + "\\bin\\"
-        if not material["path"].casefold().startswith(prefix.casefold()):
-            raise ValueError("Native material escapes the map namespace")
-        if not (directory / "bin" / Path(PureWindowsPath(material["path"][len(prefix):]))).is_file():
-            raise ValueError("Native material resource is missing")
-    if not (directory / "bin" / (media_name + ".stx.bin")).is_file():
-        raise ValueError("Native resident texture store is missing")
+    bin_dir, bin_zip = directory / "bin", directory / "bin.zip"
+    if bin_dir.is_dir() and bin_zip.is_file():
+        raise ValueError("Native bin layout is ambiguous")
+    if bin_zip.is_file():
+        with zipfile.ZipFile(bin_zip) as archive:
+            validate_bin(root, media_name, archive.namelist(), archive.read)
+    else:
+        names = [str(path.relative_to(bin_dir)) for path in bin_dir.rglob("*") if path.is_file()]
+        validate_bin(root, media_name, names, lambda name: (bin_dir / Path(PureWindowsPath(name))).read_bytes())
     result = {"placement_count": len(visible), "zone_count": count, "physics_count": physics_count,
               "runtime_node_count": len(nodes), "navigation_present": False,
               "static_test_companions_present": static_test}

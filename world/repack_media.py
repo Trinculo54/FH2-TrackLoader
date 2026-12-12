@@ -412,6 +412,16 @@ def patch_shaders(source, output, baked_shadow_visibility=None):
     return report
 
 
+def diagnostic_ground_shadows(source, output):
+    """Apply the recovered shadow-input diagnostic; not a dynamic-shadow translation."""
+    from shader_patch import diagnostic_ground_shadows as transform_program
+
+    def transform(name, data):
+        return transform_program(data)
+
+    return _rewrite_shader_programs(source, output, transform, "diag_ground_shadows")
+
+
 def scale_baked_shadow_fallback(source, output, fm5_bin_zip, visibility):
     """Scale t3 fallback light in an already-patched custom pack using original FM5 shaders."""
     import os
@@ -1067,17 +1077,27 @@ def remap_surfaces(source, output, source_surfaces, target_surfaces):
     archive = MiniZip(source_root / "GeoChunk0.minizip")
     if len(archive.entries) != len(keys):
         raise ValueError("Chunk map/archive counts disagree: GeoChunk0")
-    templates, changed = {}, 0
+    templates, changed, arrival_triangles = {}, 0, {}
     for index, key in enumerate(keys):
         if key >> 24 != 1:
             continue
         template = read_physics(archive.read(index))
         triangles = remap_triangle_surfaces(template["triangles"], mapping)
+        arrival_triangles[key & 0xFFFFFF] = (template["triangles"], triangles)
         changed += sum(a[1] != b[1] for a, b in zip(template["triangles"], triangles))
         template["triangles"] = triangles
         templates[index] = write_physics(template)
     if not templates:
         raise ValueError("No physics templates found")
+    if "arrival" in report:
+        for sample in report["arrival"]["ground_samples"]:
+            for hit in sample["hits"]:
+                before, after = arrival_triangles[hit["cell"]]
+                old = before[hit["triangle"]]
+                new = after[hit["triangle"]]
+                if hit["flags"] != ((old[0] << 24) | (old[1] << 16)):
+                    raise ValueError("Arrival collision evidence differs from source physics")
+                hit["flags"] = (new[0] << 24) | (new[1] << 16)
     shutil.copytree(source, output, ignore=shutil.ignore_patterns("GeoChunk0.minizip"))
     out_root = output / Path(PureWindowsPath(report["override_relative_path"]))
     resources = [Resource("%d" % index, key & 0xFFFFFF, key >> 24) for index, key in enumerate(keys)]
@@ -1584,6 +1604,9 @@ def main():
                              "roadlinedecal and roadedgedecal_basic only")
     parser.add_argument("--diagnostic-flat-normals", action="store_true",
                         help="DIAGNOSTIC: replace track normal-map samples with a flat normal")
+    parser.add_argument("--diagnostic-ground-shadows", action="store_true",
+                        help="DIAGNOSTIC: neutralise cascade and projected shadow inputs in programs "
+                             "using cascade texture t104; does not add dynamic shadows")
     parser.add_argument("--neutralize-edge-decal-pack-ao", action="store_true",
                         help="force roadedgedecal_basic Pack_AO_Mask AO (red) to 1; decal alpha "
                              "(green) kept (close-range dark/black edge decals)")
@@ -1639,6 +1662,8 @@ def main():
             report = diagnostic_full_sun(args.source, args.output)
         elif args.diagnostic_flat_normals:
             report = diagnostic_flat_normals(args.source, args.output)
+        elif args.diagnostic_ground_shadows:
+            report = diagnostic_ground_shadows(args.source, args.output)
         elif args.neutralize_edge_decal_pack_ao:
             report = neutralize_edge_decal_pack_ao(args.source, args.output)
         elif args.neutralize_road_ao:

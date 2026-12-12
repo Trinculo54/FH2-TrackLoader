@@ -5,6 +5,7 @@ import configparser
 import ctypes
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -101,7 +102,7 @@ def install(output, track, manifest):
         ini.write(stream)
 
 
-def build(fm5_mount, fh2_mount, cps_source, forzatech, converter, output):
+def build(fm5_mount, fh2_mount, cps_source, forzatech, converter, output, converter_temp=None):
     sys.path.insert(0, str(cps_source))
     from cps import swatch
 
@@ -109,7 +110,7 @@ def build(fm5_mount, fh2_mount, cps_source, forzatech, converter, output):
     fm5 = fm5_mount / "media" / "ui" / "textures" / "data_bound"
     fh2 = fh2_mount / "media" / "ui" / "textures" / "data_bound"
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="trackloader-thumbnails-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="trackloader-thumbnails-", dir=converter_temp) as temporary:
         scratch = Path(temporary)
         templates, pngs, converted = (scratch / name for name in ("templates", "pngs", "converted"))
         templates.mkdir()
@@ -131,11 +132,14 @@ def build(fm5_mount, fh2_mount, cps_source, forzatech, converter, output):
             name = f"TopGear_{size}"
             (templates / f"{name}.swatchbin").write_bytes(stock[size])
             letterbox(image, (width, height)).save(pngs / f"{name}.png")
+        environment = None
+        if converter_temp is not None:
+            environment = dict(os.environ, TEMP=str(converter_temp), TMP=str(converter_temp))
         subprocess.run([
             "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(converter),
             "-ForzaTechDir", str(forzatech), "-StockSwatchbinDir", str(templates),
             "-SourcePngDir", str(pngs), "-OutputDir", str(converted),
-        ], check=True)
+        ], check=True, env=environment)
         report = {"format": "TLCPS-THUMBNAILS-1", "in_game_validated": False, "tracks": {}}
         for track in ("TopGear",):
             artwork = {}
