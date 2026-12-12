@@ -1,6 +1,7 @@
 """Build disabled, additive registration for a local TrackLoaderCPS map pack."""
 import argparse
 import configparser
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -42,11 +43,178 @@ def insertion(table, row):
     return 'INSERT INTO "%s" (%s) VALUES (%s);\n' % (table, columns, values)
 
 
+def dunsfold_registration(connection, source_connection, track_id=10000,
+                          environment_id=10000, media_name="TopGearCPS",
+                          display_name="Dunsfold Aerodrome"):
+    """Generate the released Dunsfold 0.7.4 experimental registration profile."""
+    if (type(track_id) is not int or type(environment_id) is not int or
+            track_id != 10000 or environment_id != 10000):
+        raise ValueError("The 0.7.4 Dunsfold profile requires track and environment IDs 10000")
+    if media_name != "TopGearCPS":
+        raise ValueError("The 0.7.4 Dunsfold profile requires media name TopGearCPS")
+    if display_name != "Dunsfold Aerodrome":
+        raise ValueError("The 0.7.4 Dunsfold profile requires display name Dunsfold Aerodrome")
+
+    tracks = table_rows(connection, "Tracks")
+    environments = table_rows(connection, "Environments")
+    if any(row["id"] == track_id or str(row["MediaName"]).casefold() == media_name.casefold()
+           for row in tracks):
+        raise ValueError("Custom track ID or media namespace already exists")
+    if any(row["Id"] == environment_id or str(row["MediaName"]).casefold() == media_name.casefold()
+           for row in environments):
+        raise ValueError("Custom environment ID or media namespace already exists")
+
+    template = next((row for row in tracks if row["id"] == 542), None)
+    environment = next((row for row in environments if row["Id"] == 70), None)
+    if template is None or environment is None:
+        raise ValueError("FH2 542/70 Dunsfold registration templates are missing")
+    sources = table_rows(source_connection, "Tracks")
+    source = next((row for row in sources
+                   if str(row["MediaName"]).casefold() == "topgear"
+                   and row["RibbonIndex"] == 0), None)
+    if source is None:
+        raise ValueError("FM5 Top Gear ribbon 0 source metadata is missing")
+
+    required_source = ("Length", "IsRealWorld", "OnTrackFrictionScale")
+    if any(key not in source for key in required_source):
+        raise ValueError("FM5 Top Gear source lacks required 0.7.4 registration fields")
+
+    track = dict(template)
+    track.update({
+        "id": track_id,
+        "DisplayName": display_name,
+        "ShortDisplayName": display_name,
+        "ShortDisplayNameAllCaps": display_name.upper(),
+        "MediaName": media_name,
+        "RibbonIndex": 0,
+        "ReverseIndex": 0,
+        "Length": source["Length"],
+        "DefaultStartGridPositionsId": source["DefaultStartGridPositionsId"],
+        "FlyingStartPosId": source["FlyingStartPosId"],
+        "IsRealWorld": source["IsRealWorld"],
+        "Active": 1,
+        "ContentId": 0,
+        "Renderable": 1,
+        "IsInstalled": 1,
+        "IsPurchased": 1,
+        "EnvironmentId": environment_id,
+        "OnTrackFrictionScale": source["OnTrackFrictionScale"],
+        "Route": 0,
+        "MediaTrack": track_id,
+        "Description": "Local custom map for TrackLoaderCPS",
+    })
+    env = dict(environment)
+    source_environment = next((row for row in table_rows(source_connection, "Environments")
+                               if row["Id"] == source["EnvironmentId"]), None)
+    if source_environment is None:
+        raise ValueError("FM5 Top Gear source environment metadata is missing")
+    env.update({
+        "Id": environment_id,
+        "Location": display_name,
+        "LocationAllCaps": display_name.upper(),
+        "MediaName": media_name,
+        "DisplayName": display_name,
+        "ShortDisplayName": display_name,
+        "Description": "Local custom map for TrackLoaderCPS",
+        "CountryId": source_environment["CountryId"],
+        "ShowOnMap": 0,
+    })
+
+    guard = "TrackLoaderCPS_RegistrationGuard"
+    sql = ('-- Session-only experimental registration; NOT a paid DLC offer or a validated map.\n'
+           '-- Run only through the platform per-mod transaction after pack verification.\n'
+           'CREATE TEMP TABLE "TrackLoaderCPS_RegistrationGuard" (ok INTEGER NOT NULL CHECK (ok = 1));\n'
+           'INSERT INTO "TrackLoaderCPS_RegistrationGuard" VALUES (\n'
+           f'    NOT EXISTS (SELECT 1 FROM Tracks WHERE (id = {track_id} AND MediaName <> {literal(media_name)} COLLATE NOCASE) OR (MediaName = {literal(media_name)} COLLATE NOCASE AND id <> {track_id}))\n'
+           f'    AND NOT EXISTS (SELECT 1 FROM Environments WHERE (Id = {environment_id} AND MediaName <> {literal(media_name)} COLLATE NOCASE) OR (MediaName = {literal(media_name)} COLLATE NOCASE AND Id <> {environment_id}))\n'
+           f'    AND NOT EXISTS (SELECT 1 FROM BucketLists WHERE ListId = 7 AND MediaTrack <> {track_id})\n'
+           "    AND NOT EXISTS (SELECT 1 FROM BucketListChallenges WHERE (ChallengeId = 77 OR SlotId = 63) AND NOT (ChallengeId = 77 AND SlotId = 63 AND ListId = 7 AND Destination = '287.577,0.384,195.185'))\n"
+           "    AND NOT EXISTS (SELECT 1 FROM Events WHERE Id = 900000 AND (Name <> 'Top Gear Full Circuit Time Attack' OR MiniCareerId <> 10 OR TargetClass <> 1 OR IsBonusEvent <> 1))\n"
+           f"    AND NOT EXISTS (SELECT 1 FROM Races WHERE Id = 900000 AND (EventId <> 900000 OR RaceNumber <> 1 OR TrackId <> {track_id} OR NumLaps <> 1 OR NumberOfDrivers <> 0 OR CareerTypeId <> 1 OR TimeOfDayIndex <> 1 OR Priority <> 1 OR PittingProfileID <> 0 OR DefaultParticipantsGroupId <> 3200 OR CacheDrivatars <> 0))\n"
+           "    AND EXISTS (SELECT 1 FROM BucketLists WHERE ListId = 1)\n"
+           "    AND EXISTS (SELECT 1 FROM BucketListChallenges WHERE ChallengeId = 3)\n"
+           "    AND EXISTS (SELECT 1 FROM MiniCareers WHERE Id = 10)\n"
+           "    AND EXISTS (SELECT 1 FROM CareerEventTypes WHERE id = 1)\n"
+           "    AND EXISTS (SELECT 1 FROM RaceParticipants WHERE GroupId = 3200)\n"
+           ");\n")
+
+    env_columns = ["Id", "Location", "LocationAllCaps", "ImagePath", "MediaName",
+                   "DisplayName", "ShortDisplayName", "EnvImagePath", "ThumbImageName",
+                   "Description", "CountryId", "ShowOnMap", "MapX", "MapY",
+                   "CarouselPlacement", "DepartureMap", "ArrivalImage",
+                   "DepartureLocatorIcon", "DepartureLocatorImage",
+                   "DestinationLocatorIcon", "DestinationLocatorImage"]
+    sql += 'INSERT OR IGNORE INTO "Environments" (' + ", ".join('"%s"' % column for column in env_columns)
+    sql += ") VALUES (" + ", ".join(literal(env[column]) for column in env_columns) + ");\n"
+
+    track_columns = ["id", "DisplayName", "ShortDisplayName", "ShortDisplayNameAllCaps",
+                     "MediaName", "RibbonIndex", "ReverseIndex", "Length",
+                     "DefaultStartGridPositionsId", "FlyingStartPosId", "Logo", "LogoSmall",
+                     "IsRealWorld", "IsReverse", "IsHomespace", "Active", "MiniRibbonPath",
+                     "ContentId", "IsPurchased", "MPSortOrder", "MPPitProfile",
+                     "RibbonConfiguration", "CarsPerUniverse", "Renderable", "DriftScoreScalar",
+                     "StartLine", "FinishLine", "XMirror321", "IsInstalled", "EnvironmentId",
+                     "WinningsScalar", "QuickRaceLapCountKinect", "QuickRaceLapCount",
+                     "RichPresence", "SatImageName", "OnTrackFrictionScale",
+                     "DrivatarPointsPerLap", "DrivatarPointsMaxLaps", "CarouselPlacement",
+                     "RibbonImage", "MusicStartWaypoint", "MusicEndWaypoint",
+                     "RibbonImageFullScreen", "Route", "MediaTrack", "Description",
+                     "StrayWarningDistance", "StrayTeleportDistance", "UseCrossCountryAI"]
+    sql += 'INSERT OR IGNORE INTO "Tracks" (' + ", ".join('"%s"' % column for column in track_columns)
+    sql += ") VALUES (" + ", ".join(literal(track[column]) for column in track_columns) + ");\n"
+    sql += (f'UPDATE Tracks SET DefaultStartGridPositionsId = {source["DefaultStartGridPositionsId"]}, '
+            f'FlyingStartPosId = {source["FlyingStartPosId"]} '
+            f'WHERE id = {track_id} AND MediaName = {literal(media_name)} COLLATE NOCASE;\n')
+    sql += ("INSERT OR IGNORE INTO \"Events\" (\"Id\", \"Name\", \"Description\", \"MiniCareerId\", "
+            "\"EventOrder\", \"TargetClass\", \"IsBonusEvent\") "
+            "VALUES (900000, 'Top Gear Full Circuit Time Attack', "
+            "'One-lap solo time attack on custom track 10000', 10, 99999, 1, 1);\n")
+    sql += ("INSERT OR IGNORE INTO \"Races\" (\"Id\", \"EventId\", \"RaceNumber\", \"TrackId\", "
+            "\"NumLaps\", \"NumberOfDrivers\", \"CareerTypeId\", \"TimeOfDayIndex\", \"Priority\", "
+            "\"PittingProfileID\", \"DefaultParticipantsGroupId\", \"CacheDrivatars\") "
+            f"VALUES (900000, 900000, 1, {track_id}, 1, 0, 1, 1, 1, 0, 3200, 0);\n")
+    sql += ('INSERT OR IGNORE INTO "BucketLists" ("ListId", "Title", "TitleCoop", "Subtitle", '
+            '"Tagline", "TaglineCoop", "Image", "Visible", "MediaTrack", "ProductId", "SortOrder") '
+            f'SELECT 7, "Title", "TitleCoop", "Subtitle", "Tagline", "TaglineCoop", "Image", 1, '
+            f'{track_id}, "ProductId", 7 FROM "BucketLists" WHERE "ListId" = 1;\n')
+    sql += ('INSERT OR IGNORE INTO "BucketListChallenges" ("ChallengeId", "SlotId", "CarId", '
+            '"ListId", "DisplayNumber", "Type", "Difficulty", "Description", "DescriptionCoop", '
+            '"ImagePath", "DisplayTemplate", "TimeLimit", "TargetScoreSolo", "TargetScoreCoop", '
+            '"Destination", "SkillType", "SkillRank", "SkillType2", "SkillRank2", "SkillType3", '
+            '"SkillRank3", "CustomTimeOfDay", "TimeOfDayHours", "TimeOfDayMinutes", '
+            '"CustomWeather", "AtmosphericPreset", "WeatherSeverity", "WeatherEnvironmentWetness", '
+            '"WeatherPrecipitationLevel", "Radio1Track", "Radio2Track", "Radio3Track", "Radio4Track", '
+            '"Radio5Track", "Radio6Track", "Radio7Track", "Radio8Track", "SmashableType", "RouteId", '
+            '"CoopRouteId", "ForcedCamera") SELECT 77, 63, "CarId", 7, 1, "Type", "Difficulty", '
+            '"Description", "DescriptionCoop", "ImagePath", "DisplayTemplate", "TimeLimit", '
+            '"TargetScoreSolo", "TargetScoreCoop", '
+            "'287.577,0.384,195.185', "
+            '"SkillType", "SkillRank", "SkillType2", "SkillRank2", "SkillType3", "SkillRank3", '
+            '0, "TimeOfDayHours", "TimeOfDayMinutes", 0, "AtmosphericPreset", "WeatherSeverity", '
+            '"WeatherEnvironmentWetness", "WeatherPrecipitationLevel", "Radio1Track", "Radio2Track", '
+            '"Radio3Track", "Radio4Track", "Radio5Track", "Radio6Track", "Radio7Track", "Radio8Track", '
+            '"SmashableType", "RouteId", "CoopRouteId", "ForcedCamera" '
+            'FROM "BucketListChallenges" WHERE "ChallengeId" = 3;\n')
+    sql += 'DROP TABLE "TrackLoaderCPS_RegistrationGuard";\n'
+    return sql, track, env, source
+
+
 def registration(connection, source_connection, track_id=10000,
                  environment_id=10000, media_name="TopGearCPS", experimental=False,
-                 display_name="Dunsfold Aerodrome", source_media_name="topgear"):
+                 display_name="Dunsfold Aerodrome", source_media_name="topgear",
+                 dunsfold_profile=False):
     if type(experimental) is not bool:
         raise ValueError("Experimental registration must be explicitly Boolean")
+    if type(dunsfold_profile) is not bool:
+        raise ValueError("Dunsfold profile must be explicitly Boolean")
+    if dunsfold_profile:
+        if not experimental:
+            raise ValueError("The Dunsfold 0.7.4 profile requires experimental registration")
+        if source_media_name != "topgear":
+            raise ValueError("The 0.7.4 Dunsfold profile requires source media name topgear")
+        sql, track, environment, source = dunsfold_registration(
+            connection, source_connection, track_id, environment_id, media_name, display_name)
+        return sql, track, environment, source
     if (type(track_id) is not int or type(environment_id) is not int or
             not 10000 <= track_id <= 2147483647 or not 10000 <= environment_id <= 2147483647):
         raise ValueError("Custom track/environment IDs must be signed integers >= 10000")
@@ -115,19 +283,8 @@ def registration(connection, source_connection, track_id=10000,
 
 
 def verify_registration(connection, sql, track, environment):
-    with sqlite3.connect(":memory:") as candidate:
-        for table in ("Environments", "Tracks"):
-            definition = connection.execute(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
-            if definition is None:
-                raise ValueError("Missing native registration table " + table)
-            candidate.execute(definition[0])
-            rows = table_rows(connection, table)
-            if rows:
-                placeholders = ",".join("?" for _ in rows[0])
-                candidate.executemany('INSERT INTO "%s" VALUES (%s)' % (table, placeholders),
-                                      [tuple(row.values()) for row in rows])
-        candidate.commit()
+    with closing(sqlite3.connect(":memory:")) as candidate:
+        connection.backup(candidate)
         candidate.executescript("BEGIN;\n" + sql + "\nCOMMIT;")
         for table, expected, key in (("Tracks", track, "id"), ("Environments", environment, "Id")):
             before = table_rows(connection, table)

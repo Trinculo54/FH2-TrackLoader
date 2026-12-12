@@ -12,10 +12,10 @@ tracks\<venue>\
   NOTES.md       what was tried on this track and what was seen in game
 ```
 
-First two, to be filled when the builders move in:
+First two:
 
-- `dunsfold\`: Dunsfold Aerodrome (FM5 Top Gear). **To be filled from suderek's side**: the accepted fixes of his
-  media revisions as settings, so the pack rebuilds with one command.
+- [`dunsfold\`](dunsfold/): Dunsfold Aerodrome (FM5 Top Gear). The released manifest and recoverable build history
+  are recorded; accepted fixes still need to become complete builder settings for a one-command rebuild.
 - `lemans\`: Le Mans, the full circuit. **To be filled from Trinculo54's side**: the import recipe as settings.
 
 Everything derived by rule (bounds, cell grid, spawn from the pole position, ambient occlusion grid, map frame) stays

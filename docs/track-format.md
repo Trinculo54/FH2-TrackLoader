@@ -2,9 +2,10 @@
 
 What a built track is: the files, the ids, and what the content pipeline must produce for it.
 
-The base is the container's format, as TrackLoader 0.7.4 builds and loads it today ("Format 1"). This page is written
-from suderek's `TECHNICAL_INFO.MD`; **every detail is to be confirmed by suderek from the builders when they move
-in**. The second half lists what the pipeline needs that Format 1 has no place for yet.
+The base is the container's format, as TrackLoader 0.7.4 builds and loads it today ("Format 1"). The released
+Dunsfold manifest and catalogues have been checked against the loader and are recorded in
+[the Dunsfold reference](../tracks/dunsfold/README.md). This remains a draft pending complete builder review and
+agreement by both authors; it is not yet a frozen specification.
 
 ## 1. Where a pack lives
 
@@ -12,27 +13,36 @@ in**. The second half lists what the pipeline needs that Format 1 has no place f
 <Azimuth folder>\fh2-mods\CustomTracks\<Name>\
   track.ini              the manifest
   registration.sql       additive database rows for this track
-  media\                 the world (hash-pinned by a catalogue)
-  visit\                 the travel files (hash-pinned by a catalogue)
+  media\                 the world catalogue and mediaoverride files
+  visit\                 the travel catalogue and mediaoverride files
   browser\               artwork for the Tracks browser
     poster.swatchbin
     logo.swatchbin
+  map\                   optional pause-map tiles
+    pausemap.swatchbin
+    pausemap-high.bin
 ```
 
 The loader publishes a pack's files into the game's `game:\media\...` namespace through the platform and through
-native archive mounts. Nothing is copied over the game's own files.
+native archive mounts. The platform uses `Mount\mediaoverride`; `game:\media\...` is a logical path, not a
+destination for copying files over the game's own files. The loader also discovers legacy `fh2-mods\TrackPacks`.
 
 ## 2. Identities
 
 | Identity | Rule (Format 1) |
 |---|---|
-| Track id | 10000 or higher, unique. Stock: the mainland is 542, Storm Island 549 |
-| Environment id | 10000 or higher, unique |
-| Media name | The track's folder name under `media\tracks\`, unique without regard to case |
+| Track id | 10000 to 2147483647, unique. Stock: the mainland is 542, Storm Island 549 |
+| Environment id | 10000 to 2147483647, unique |
+| Media name | The track's folder name under `mediaoverride\tracks\`, unique without regard to case; 1-48 ASCII letters, digits or underscores, starting with a letter |
 | Lifecycle namespace | `trackloadercps` or `trackloadercps_<suffix>`, lower case, 32 characters at most, unique |
 
-Registration adds new `Tracks` and `Environments` rows. It never replaces a stock row, and a clash or an unexpected
-schema stops with an error.
+The experimental session builder generates additive `Tracks` and `Environments` registration. The shipped
+Dunsfold 0.7.4 SQL additionally registers experimental event, race and bucket-list rows and updates two start
+fields on its custom track. In an isolated test against the reference database it preserved existing rows,
+accepted a repeat and rejected a conflicting event; other cases require their own checks. The loader queues and
+applies enabled-pack registration SQL before full world and visit catalogue validation; later rejection of a pack
+does not mean its registration was never queued. Do not assume the loader itself enforces these SQL-specific
+conflict or stock-row guarantees.
 
 ## 3. The manifest, `track.ini`
 
@@ -41,9 +51,10 @@ schema stops with an error.
 Id=10000
 Name=Dunsfold Aerodrome
 Author=suderek
-Version=0.7.0-beta.4
-GitHubRepo=suderek22/FH2_TopGearDLC     ; where the browser checks for a newer release
+Version=0.7.4
+GitHubRepo=suderek22/FH2_TopGearDLC
 State=experimental
+Reason=Experimental track; career changes have not been audited.
 
 [LocalDLC]
 Format=1
@@ -59,6 +70,7 @@ CatalogSha256=<hash of the media catalogue>
 [Experimental]
 Enabled=1
 RestoreSavingOnReturn=1
+SaveDuringVisit=0
 VisitDirectory=visit
 VisitCatalogSha256=<hash>
 RegistrationSha256=<hash>
@@ -70,12 +82,41 @@ PosterSha256=<hash>
 LogoSha256=<hash>
 ```
 
-Also present today: `[TimeWeather]` (the clock and weather set on arrival) and `[TrackVisual]` (a record of the baked
-fog and light scales; descriptive only). To be filled from suderek's side: the full key list with defaults.
+See the [released manifest](../tracks/dunsfold/reference-track.ini) for the actual hashes and complete Dunsfold
+values. `Name` and `Reason` must be nonempty; `State` must be `experimental` or `blocked`. An enabled
+experimental pack also needs the local DLC fields, world and visit catalogues, registration and arrival pose.
+`ArrivalPosition` and `ArrivalFacing` are three finite comma-separated numbers; the facing vector's squared length
+must be within 0.001 of one. Browser artwork and its hashes are optional.
 
-## 4. The world, `media\tracks\<MediaName>\`
+`LifecycleNamespace` defaults to `trackloadercps` if omitted; `Enabled` falls back to the legacy
+`SessionOnly` value and is otherwise disabled. `RestoreSavingOnReturn` and `SaveDuringVisit` default to `0`.
+Saving during a visit implies saving after return and uses a separate
+save-sanitisation path; neither setting establishes career safety. Independently, the loader's
+`[Debug] BypassNativeSaveProtection` setting in `fh2-mods\TrackLoader.ini` defaults to `1` and can enable the
+sanitised saving path even when the pack has `SaveDuringVisit=0`.
 
-Dunsfold's world is 15 files:
+`[TimeWeather]` is optional and disabled by default. When enabled it requires `TimeHours` in [0, 24), `Freeze` 0 or
+1, and integer `Atmosphere`, `Rain` and `Environment` percentages from 0 to 100. `[TrackVisual]` records baked fog,
+light and shadow scales; it is descriptive, not a runtime adjustment.
+
+`[PauseMap]` is optional and disabled by default. When enabled it specifies `Size` (100-12000), `OffsetX`,
+`OffsetZ`, `ZoomNearFraction` (0.1-0.95, default 0.4), and the SHA-256 values `Sha256` and `HighSha256` for the
+two map files. Invalid or unavailable map data disables the custom pause map; it is not proof of track playability.
+
+### Catalogues
+
+`media\media.catalog` starts with `TLCPS-MEDIA-1`, a tab, the media name and LF; `visit\media.catalog` uses
+`TLCPS-VISIT-1` instead. Each subsequent LF-terminated row is a lowercase SHA-256, a tab, a decimal byte size,
+a tab and a backslash-separated path. Paths are relative to that component's `mediaoverride\` directory. The
+manifest pins the catalogue hash; the loader also checks each listed file's size and hash before publication.
+World paths must stay under `tracks\<MediaName>\`; duplicate paths, including case-only duplicates, are rejected.
+The loader accepts 1-4096 entries, with each file between 1 and 2147483647 bytes and each world path at most
+240 characters. The catalogue itself may be at most 2 MiB. Media and visit paths must resolve to existing
+absolute drive paths without redirected path components; network shares and reparse points are not supported.
+
+## 4. The world, `media\mediaoverride\tracks\<MediaName>\`
+
+The released Dunsfold 0.7.4 catalogue lists 19 files:
 
 | File | What it is |
 |---|---|
@@ -93,16 +134,20 @@ Dunsfold's world is 15 files:
 | `ribbon_00\<MediaName>_00.oww` | Waypoint cells |
 | `ribbon_00\Locators.xml` | Named positions (car placement and so on) |
 | `ribbon_00\CollObjs.xml` | Collidable objects (empty placeholders in FH2) |
+| `ribbon_00\AI.zip` | AI resources |
+| `ribbon_00\InstanceTemplates\objects\SMASHABLETEMPLATE.plib` | Smashable prop templates |
+| `trackroutes\bucket_challenges_startend_locations.nt`, `trackroutes\route5001.nt` | Garage route and location data |
 
 Packed resource keys: `(type << 24) | id`, with type 1 a collision template, 4 a model, 5 a streamed texture
 (`(descriptor index << 4) | (level - 1)`), 12 a zone.
 
-To be filled from suderek's side: the catalogue's own format, and the files the smashable props add.
-
 ## 5. The travel files, `visit\`
 
-One stateflow file and four entity files per track, named after the lifecycle namespace, with their own catalogue.
-To be filled from suderek's side.
+The catalogue requires one `stateflow\<namespace>.xml` and four entity files:
+`EntityModel\entities_<namespace>_enter.xml`, `_return.xml`, `_static_route.xml` and `_mainland.xml`, with the same
+`entities_<namespace>` prefix on each. A sixth, optional file, `entities_<namespace>_native_race.xml`, is present in
+the released Dunsfold pack. No other visit paths are accepted. These files are under `visit\mediaoverride\`, not at
+the pack root.
 
 ## 6. What the pipeline must produce for this format
 
@@ -130,11 +175,11 @@ them, with Format 1 packs still loading unchanged.
 |---|---|
 | Ground ambient occlusion tiles | Files in the world folder, listed in the catalogue |
 | The look: time-of-day set, weather presets, clouds | `[Look]` in the manifest plus files; `[TimeWeather]` gains "the clock runs" |
-| Race routes, the start grid, AI lanes | Files under the world folder's route folders |
-| Race events and their database rows | A second SQL file, `races.sql`, with its own hash, and `[Races] Ids=` |
+| General race routes, start grids and AI lanes | Define their semantics and files; Format 1 can already catalogue route files |
+| General race events and their database rows | A second SQL file, `races.sql`, with its own hash, and `[Races] Ids=`; Dunsfold's existing experimental rows live in `registration.sql` |
 | The sign-up zone, rewards, race cameras | Files, listed in the catalogue |
 | Crowds, the start gantry, placed effects | Files, listed in the catalogue |
-| The world map and its icons | With the container's pause map; one map system, not two |
+| A general world map and its icons | Extend the existing Format 1 pause-map support into one map system |
 | The loading video | A file, with `[Loading] Video=` |
 | Loose files published per track | A `[Files]` list of `game path=pack path` pairs, hash-pinned like the rest |
 

@@ -14,10 +14,14 @@ Made by **suderek** and **Trinculo54**. It builds on the [FH2 Mod Platform](http
 
 ## Where it stands
 
-**This is the starting layout, not a working mod yet.** The folders, documents and build are in place; the code has
-not moved in. Every placeholder says which side it will be filled from. The order of the move is in
-[docs/roadmap.md](docs/roadmap.md), and the questions the two of us still have to settle are in
-[docs/LAYOUT-NOTES.md](docs/LAYOUT-NOTES.md).
+The TrackLoader 0.7.4 code and track tools have moved into this repository and the loader builds against the
+released FH2 Mod Platform. The recovered Dunsfold build command reproduces the 0.7.4 pack from owned game assets
+and preserved map and mirror-selection inputs; its pack files and map profiles match the reference. The rebuilt
+loader and pack have been tested in an isolated game install with released platform 2.9.2, including reported
+save/restart checks. Sanitised-save details and career/profile compatibility remain open. The first merged release
+has not been published; the track-format document
+still needs both authors' agreement. The remaining work is in [docs/roadmap.md](docs/roadmap.md), and the decisions
+still to settle are in [docs/LAYOUT-NOTES.md](docs/LAYOUT-NOTES.md).
 
 If you want to drive a custom track today, the working release is suderek's:
 https://github.com/suderek22/FH2_TopGearDLC/releases
@@ -32,7 +36,7 @@ Each project is ahead where the other is behind, so each becomes one half of thi
   switch tracks;
 - the native track writer: the world file, visibility zones, streaming chunks, collision in FH2's own format (no
   hooks), navigation;
-- travel from the mainland and back, with saves kept safe;
+- travel from the mainland and back, with experimental save protection;
 - the in-game track browser, the pause map, the Garage, smashable props.
 
 **The content pipeline** (from Trinculo54's side) is everything that makes the track look and play like FH2:
@@ -89,6 +93,9 @@ The build follows the other FH2 mods: CMake with llvm-mingw, the platform as the
 `scripts/build.sh` staging `dist/`, and CI that makes a zip and a draft release on a version tag. It builds
 `TrackLoader.dll` from `loader/src`; `-DTRACKLOADER_TESTS=ON` adds the loader's native tests. `loader/build.bat` is the
 same DLL with MSVC. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The release archive includes FH2 Mod Platform 2.9.2; the loader requires 2.9.0 or newer. If you also use Extra
+Options' own car mods, update Extra Options to 0.6.1 or newer.
 
 ## Licence
 

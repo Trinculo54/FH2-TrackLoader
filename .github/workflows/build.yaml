@@ -31,9 +31,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Install llvm-mingw, ninja and Pillow (for the thumbnail tests)
+      - name: Install llvm-mingw, ninja and Python test dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build python3-pil
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build python3-numpy python3-pil
           curl -fsSL "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz" -o llvm-mingw.tar.xz
           sudo mkdir -p /opt/llvm-mingw
           sudo tar -xJf llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1

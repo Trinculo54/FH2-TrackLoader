@@ -6,11 +6,13 @@ import unittest
 import zipfile
 
 from build_openworld import build
+from build_dunsfold_073_media import rebuild_navigation
 from test_collision import collision_fixture
 from test_navigation import waypoint_fixture
 
 from openworld_navigation import NAV_WIDTHS, closed_road, fm5_route_positions, grid_covers, nav_links, read_navw, read_owwf, validate_closed_road, waypoint_grid, wrap, write_navw, write_owwf
 from openworld_navigation import FIRST_TEST_PROPERTIES
+from scene_minimap import validate_minimap_route
 from unittest.mock import patch
 
 
@@ -91,6 +93,18 @@ class OpenWorldNavigationTests(unittest.TestCase):
             validate_closed_road(world, positions, "none")
         with self.assertRaises(ValueError):
             closed_road(positions, 123, "motorway")
+
+    def test_dunsfold_minimap_splits_source_route_and_checks_road_type(self):
+        positions = [[0.0, 1.0, 0.0], [8.0, 1.0, 0.0], [16.0, 1.0, 0.0], [16.0, 1.0, 8.0]]
+        source = write_navw(closed_road(positions, 123, "a"))
+        data, segments = rebuild_navigation(source)
+        world = read_navw(data)
+        self.assertEqual(world["stamp"], 123)
+        self.assertGreater(segments, 1)
+        validate_minimap_route(world, positions)
+        self.assertIn(b"b\0", bytes.fromhex(world["tables"][8]["data"]))
+        with self.assertRaisesRegex(ValueError, "disabled AI"):
+            rebuild_navigation(write_navw(closed_road(positions, 123, "none")))
 
     def test_existing_navigation_with_legacy_name_remains_valid(self):
         positions = [[0.0, 1.0, 0.0], [20.0, 1.5, 0.0]]

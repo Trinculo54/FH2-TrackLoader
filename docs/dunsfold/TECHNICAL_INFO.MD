@@ -43,7 +43,7 @@ the current generated custom stateflow.
 
 ### Dunsfold world and props
 
-- The release media restores the tested standing and destructible airport signs and yellow runway lights. Native placement cells and the Dunsfold placement library bind each converted instance to a native draw template. The templates use native instanced vertex layouts, per-model LOD bounds, and zone resource requests. The destructible sign templates carry native rigid-body definitions. The runway lights use the corrected amber swatch and texture bindings. See [build_smashable_props.py](build_smashable_props.py) and the release pack's `media.json` for the model, placement, and resource IDs.
+- The release media restores the tested standing and destructible airport signs and yellow runway lights. Native placement cells and the Dunsfold placement library bind each converted instance to a native draw template. The templates use native instanced vertex layouts, per-model LOD bounds, and zone resource requests. The destructible sign templates carry native rigid-body definitions. The runway lights use the corrected amber swatch and texture bindings. See [build_smashable_props.py](../../world/build_smashable_props.py) and the release pack's `media.json` for the model, placement, and resource IDs.
 - The concrete donor pass rebinds the helipad concrete surface to a compatible material with matching streamed texture slots. See the `helipad_concrete_donor` record in the release pack's `media.json`.
 
 ### In-world Garage
@@ -54,14 +54,14 @@ the current generated custom stateflow.
 
 ### Saving and diagnostics
 
-- The shipped INI enables `BypassNativeSaveProtection=1`. With the save sanitizer armed, normal saves can proceed during a custom visit. The native track-swap observer records the actual custom track for the running session and writes `LastTrackVisited=542` to the player state for the next boot. The save pose getters supply the mainland Airport position and heading. A save made while driving a custom track therefore resumes on the mainland at the Airport, including when the custom pack is absent. See [track_save_sanitize.h](track_save_sanitize.h).
+- The shipped INI enables `BypassNativeSaveProtection=1`. With the save sanitizer armed, normal saves can proceed during a custom visit. The native track-swap observer records the actual custom track for the running session and writes `LastTrackVisited=542` to the player state for the next boot. The save pose getters supply the mainland Airport position and heading. A save made while driving a custom track therefore resumes on the mainland at the Airport, including when the custom pack is absent. See [track_save_sanitize.h](../../loader/src/track_save_sanitize.h).
 - Setting `BypassNativeSaveProtection=0` selects the guarded path described in section 16. With the bypass selected, entry requires the sanitizer to arm successfully. The sanitizer covers the saved track and pose fields. Other career and profile data follow native saving.
 - The track info overlay defaults to off. `DisableTrackBorders=1` is a restart-time debug option for TrackLoader-managed visits. It raises the route-deviation thresholds and disables native Hand of God recovery for the player car, including fall resets. It restores the car's previous recovery setting when the visit ends. The option defaults to off.
 
 ### Track browser localization
 
 - Mod Platform 2.9.1 supplies the language and translation catalogue APIs. The browser localizes its headings, controller hints, metadata labels, travel status, and update messages when the page opens. Proper names and version strings come from the track manifests. The featured tile uses a localized title and a numeric subtitle.
-- The release covers English and British English, Polish, Brazilian Portuguese, German, French, Spanish for Spain and Mexico, Italian, Japanese, Korean, Traditional Chinese, Czech, Hungarian, Russian, and Dutch. Custom XAML uses lowercase hexadecimal character references for non-ASCII text. The Japanese, Korean, Russian, and Traditional Chinese text was checked against the game's fallback glyph tables. Traditional Chinese uses the available Anthem and DFYuanMedium-B5 glyphs. See [track_browser_language.h](track_browser_language.h).
+- The release covers English and British English, Polish, Brazilian Portuguese, German, French, Spanish for Spain and Mexico, Italian, Japanese, Korean, Traditional Chinese, Czech, Hungarian, Russian, and Dutch. Custom XAML uses lowercase hexadecimal character references for non-ASCII text. The Japanese, Korean, Russian, and Traditional Chinese text was checked against the game's fallback glyph tables. Traditional Chinese uses the available Anthem and DFYuanMedium-B5 glyphs. See [track_browser_language.h](../../loader/src/track_browser_language.h).
 
 ## 1. Current result and evidence boundaries
 
@@ -149,9 +149,9 @@ maps the game inside its own process; the preferred game base is `0x140000000`.
 | Default lifecycle namespace | trackloadercps |
 | Dunsfold Aerodrome metadata | Author suderek; version 0.7.0-beta.4 |
 | Project | This folder, TrackLoaderCPS |
-| Mod platform source | [FH2-Mod-Platform](../FH2-Mod-Platform) |
-| CPS source | [CarPackStudio](../CarPackStudio) |
-| Texture helper | [SwatchbinConverter](../Forza/SwatchbinConverter) |
+| Mod platform source | [FH2-Mod-Platform](../../platform) |
+| CPS source | CarPackStudio (external project) |
+| Texture helper | SwatchbinConverter (external project) |
 
 ### Logical paths are not stock-file installation destinations
 
@@ -169,7 +169,7 @@ was rejected during investigation. It is not the final deployment method.
 
 ## 3. Source inventory and native format changes
 
-The audit in [port_topgear.py](port_topgear.py) established that copying the FM5
+The audit in [port_topgear.py](../../world/port_topgear.py) established that copying the FM5
 folder or changing version words would not produce an FH2 track.
 
 | Family | FM5 source | FH2 target / treatment |
@@ -204,8 +204,8 @@ model count or 3,567 draw placements as a unique-model count.
 ## 4. Geometry and texture streaming
 
 Primary implementation:
-[build_geometry.py](build_geometry.py), [fh2_world.py](fh2_world.py),
-[fm5_pvs.py](fm5_pvs.py), [fm5_world.py](fm5_world.py).
+[build_geometry.py](../../world/build_geometry.py), [fh2_world.py](../../world/fh2_world.py),
+[fm5_pvs.py](../../world/fm5_pvs.py), [fm5_world.py](../../world/fm5_world.py).
 
 ### Asset container validation
 
@@ -284,9 +284,9 @@ large worlds.
 ## 5. Visibility, placements, and root assembly
 
 Primary implementation:
-[build_zones.py](build_zones.py), [spatial.py](spatial.py),
-[build_spatial.py](build_spatial.py), [build_bindings.py](build_bindings.py),
-[fh2_pvs.py](fh2_pvs.py), [build_root.py](build_root.py).
+[build_zones.py](../../world/build_zones.py), [spatial.py](../../world/spatial.py),
+[build_spatial.py](../../world/build_spatial.py), [build_bindings.py](../../world/build_bindings.py),
+[fh2_pvs.py](../../world/fh2_pvs.py), [build_root.py](../../world/build_root.py).
 
 ### PVSZ schema
 
@@ -357,8 +357,8 @@ this small map; see [residency](#11-grass-instancing-lods-and-residency).
 
 ## 6. Collision and physical surfaces
 
-Primary implementation: [collision.py](collision.py),
-[build_bindings.py](build_bindings.py), [repack_media.py](repack_media.py).
+Primary implementation: [collision.py](../../world/collision.py),
+[build_bindings.py](../../world/build_bindings.py), [repack_media.py](../../world/repack_media.py).
 
 ### Structural conversion
 
@@ -414,9 +414,9 @@ Unknown flag-bit semantics are not invented as part of this fix.
 
 ## 7. Navigation and static environment
 
-Primary implementation: [navigation.py](navigation.py),
-[openworld_navigation.py](openworld_navigation.py),
-[build_openworld.py](build_openworld.py), [build_environment.py](build_environment.py).
+Primary implementation: [navigation.py](../../world/navigation.py),
+[openworld_navigation.py](../../world/openworld_navigation.py),
+[build_openworld.py](../../world/build_openworld.py), [build_environment.py](../../world/build_environment.py).
 
 The FM5 AI.zip contains typed MLP tables, 1,435 waypoints, and 18 segments.
 The reader validates names, int/int32 aliases, byte tables, offsets, payload
@@ -490,7 +490,7 @@ python .\build_prop_test.py `
 
 ### GeoChunk PGZP v100 is not an ordinary ZIP
 
-[fh2_world.py](fh2_world.py) writes and rereads the minizip. The key live finding
+[fh2_world.py](../../world/fh2_world.py) writes and rereads the minizip. The key live finding
 was that the v100 native inflater requires a **4 KB zlib window**:
 
 ```python
@@ -507,7 +507,7 @@ uses raw-deflate semantics and must not be conflated with this v100 stream.
 
 ### Native bin.zip
 
-[build_media.py](build_media.py) creates a native-compatible shader/support ZIP:
+[build_media.py](../../world/build_media.py) creates a native-compatible shader/support ZIP:
 
 - Deflated members using raw DEFLATE (`wbits=-15`).
 - No local-header extra fields.
@@ -526,7 +526,7 @@ Publishing a new zipmanifest late did not reliably register custom archives.
 Worse, killing a test left a stale override manifest pointing to old chunk sizes
 or a removed GeoChunk2; the next boot crashed in the manifest reader.
 
-Final solution: [track_mount.h](track_mount.h) follows the native DLC archive
+Final solution: [track_mount.h](../../loader/src/track_mount.h) follows the native DLC archive
 mounting mechanism:
 
 1. Wait for compatible game code and validate relevant signatures.
@@ -617,8 +617,8 @@ This is a request/descriptor adaptation, not a lossy cube re-encode.
 
 ## 10. Shader compatibility and lighting
 
-Primary implementation: [shader_scenes.py](shader_scenes.py),
-[shader_patch.py](shader_patch.py), [repack_media.py](repack_media.py).
+Primary implementation: [shader_scenes.py](../../world/shader_scenes.py),
+[shader_patch.py](../../world/shader_patch.py), [repack_media.py](../../world/repack_media.py).
 
 All 36 source shader families have the required **1,152 compiled programs**.
 LSCE/DBLS v1.3/v1.4 structures and both platform program closures were parsed.
@@ -763,9 +763,9 @@ t104 packed shadow samples replaced with zero (the source shader computes
 visibility as one minus sampled occlusion) and t5 projected samples with one.
 Its report is `diag_ground_shadows`: 198 programs, 660 cascade samples,
 462 projected samples. This is a retained compatibility compromise, not a
-complete translation to FH2 dynamic shadows. It has no dedicated production
-CLI option in the current repacker; do not silently omit it when claiming an
-exact media-v32 rebuild.
+complete translation to FH2 dynamic shadows. The repacker's opt-in
+`--diagnostic-ground-shadows` reconstructs the recorded replacements; an exact
+intermediate comparison remains outstanding.
 
 ### DXBC patch integrity
 
@@ -1227,9 +1227,8 @@ claim to fix why the texture/binding produced problematic values.
 ## 13. Browser texture conversion
 
 This is the separate path that actually performs pixel decoding and re-encoding.
-Primary implementation: [build_thumbnails.py](build_thumbnails.py),
-[build_swatchbins.cs](../Forza/SwatchbinConverter/build_swatchbins.cs),
-[build.ps1](../Forza/SwatchbinConverter/build.ps1).
+Primary implementation: [build_thumbnails.py](../../world/build_thumbnails.py), and the external
+SwatchbinConverter's `build_swatchbins.cs` and `build.ps1`.
 
 ### Source artwork
 
@@ -1314,8 +1313,8 @@ Missing optional artwork gets an explicit text placeholder.
 
 ## 14. Database registration and pack discovery
 
-Primary implementation: [build_dlc.py](build_dlc.py),
-[build_session.py](build_session.py), [TrackLoaderCPS.cpp](TrackLoaderCPS.cpp).
+Primary implementation: [build_dlc.py](../../world/build_dlc.py),
+[build_session.py](../../world/build_session.py), and the historical `TrackLoaderCPS.cpp`.
 
 Discovery scans `fh2-mods\CustomTracks` first, then legacy `fh2-mods\TrackPacks`.
 New packs belong in CustomTracks. Legacy layouts remain supported; do not leave
@@ -1329,6 +1328,10 @@ with a 32-character maximum. A second map can use trackloadercps_10001.
 Registration is additive SQL against the actual FH2 schema:
 
 - New Tracks and Environments rows, not replacements of 542 or 549.
+- The shipped 0.7.4 SQL also registers experimental event, race and bucket-list rows and updates start-grid
+  fields on the custom track. `build_session.py --dunsfold-074-profile` generates the exact 0.7.4 profile from
+  the owned FH2/FM5 databases; default session registration remains the simpler intermediate SQL. See
+  [the registration validation](../../tracks/dunsfold/README.md#released-registration-validation).
 - No paid DLC product/offer/license impersonation.
 - No source game database writes.
 - Conflicts and unsupported schemas fail explicitly.
@@ -1381,10 +1384,10 @@ legacy default namespace; specify a unique one for additional maps.
 
 ## 15. Native ownership and custom travel
 
-Primary implementation: [track_session.h](track_session.h),
-[track_group.h](track_group.h), [track_flow.h](track_flow.h),
-[track_binding.h](track_binding.h), [track_target.h](track_target.h),
-[track_player.h](track_player.h), [build_visit.py](build_visit.py).
+Primary implementation: [track_session.h](../../loader/src/track_session.h),
+[track_group.h](../../loader/src/track_group.h), [track_flow.h](../../loader/src/track_flow.h),
+[track_binding.h](../../loader/src/track_binding.h), [track_target.h](../../loader/src/track_target.h),
+[track_player.h](../../loader/src/track_player.h), [build_visit.py](../../world/build_visit.py).
 
 ### Why native ownership had to be decoded
 
@@ -1552,14 +1555,14 @@ backups and do not call the mod generally save-safe.
 
 ## 17. Standalone and CPS dispatch
 
-[build.bat](build.bat) builds the same source twice:
+[build.bat](../../loader/build.bat) builds the same source twice:
 
 | DLL | Dispatch service |
 |---|---|
 | TrackLoaderCPS.dll | Cooperates with CPS native TrackVisit service |
 | TrackLoader.dll | TRACKLOADER_STANDALONE; own signature-checked native dispatch |
 
-The standalone implementation in [track_standalone.h](track_standalone.h) hooks
+The standalone implementation in [track_standalone.h](../../loader/src/track_standalone.h) hooks
 WaitForPause at RVA **0x964810**, checks gameplay readiness at **0x963560**, and
 offers the same attach/acquire/release/held contract to the session driver.
 Acquire/release must occur on its native dispatch tick, not an arbitrary command
@@ -1611,9 +1614,9 @@ Startup now has two phases:
 
 ## 18. Native DLC browser and automatic travel
 
-Primary implementation: [track_browser.h](track_browser.h),
-[track_artwork.h](track_artwork.h), [TrackLoaderCPS.cpp](TrackLoaderCPS.cpp),
-and platform [settings.cpp](../FH2-Mod-Platform/src/settings.cpp).
+Primary implementation: [track_browser.h](../../loader/src/track_browser.h),
+[track_artwork.h](../../loader/src/track_artwork.h), the historical `TrackLoaderCPS.cpp`,
+and platform [settings.cpp](../../platform/src/settings.cpp).
 
 The local platform extends page tile ownership with IslandFeatured. It preserves
 the original native IslandFeaturedLiveTile and callbacks but collapses that
@@ -1886,8 +1889,9 @@ single-operation validation; do not pass unrelated flags together and assume
 they all execute.
 
 **Exact-rebuild caveat:** the v27 lineage retains the separately generated
-shadow-input diagnostic described above. Current public CLI flags alone do not
-recreate that exact pass. Preserve the accepted v32 data and hashes; do not claim
+shadow-input diagnostic described above. `--diagnostic-ground-shadows` now reconstructs
+its recorded shader replacements, but the missing pre-v27 intermediate prevents an
+exact catalogue comparison. Preserve the accepted v32 data and hashes; do not claim
 a newly generated base plus the listed flags is byte-identical without comparing
 every file/catalog. Folding all accepted passes into a canonical one-shot builder
 is still future work.
@@ -2045,26 +2049,26 @@ visible-caption proof. An existing output file is not archive mount proof.
 
 | Area | Primary implementation |
 |---|---|
-| Audit / schema inspection | [port_topgear.py](port_topgear.py), [inspect_formats.py](inspect_formats.py) |
-| Source assets/world | [fm5_pvs.py](fm5_pvs.py), [fm5_world.py](fm5_world.py) |
-| Native archive/world schemas | [fh2_world.py](fh2_world.py), [fh2_pvs.py](fh2_pvs.py) |
-| Geometry and visibility | [build_geometry.py](build_geometry.py), [build_zones.py](build_zones.py), [build_spatial.py](build_spatial.py) |
-| Collision / bindings / root | [collision.py](collision.py), [build_bindings.py](build_bindings.py), [build_root.py](build_root.py) |
-| Navigation / environment | [navigation.py](navigation.py), [openworld_navigation.py](openworld_navigation.py), [build_openworld.py](build_openworld.py), [build_environment.py](build_environment.py) |
-| Media and accepted fixes | [build_media.py](build_media.py), [repack_media.py](repack_media.py), [shader_patch.py](shader_patch.py), [shader_scenes.py](shader_scenes.py) |
-| Pack assembly | [build_dlc.py](build_dlc.py), [build_session.py](build_session.py), [build_visit.py](build_visit.py) |
-| Runtime catalog/mount | [track_media.h](track_media.h), [track_mount.h](track_mount.h), [track_lifecycle.h](track_lifecycle.h) |
-| Ownership / native contracts | [track_ownership.h](track_ownership.h), [track_shared.h](track_shared.h), [track_group.h](track_group.h), [track_flow.h](track_flow.h), [track_jobs.h](track_jobs.h) |
-| Target / pose / saving | [track_target.h](track_target.h), [track_pose.h](track_pose.h), [track_save.h](track_save.h), [track_binding.h](track_binding.h), [track_live.h](track_live.h), [track_player.h](track_player.h) |
-| Driver / standalone service | [track_session.h](track_session.h), [track_standalone.h](track_standalone.h), [track_visit.h](track_visit.h) |
-| Browser / art | [track_browser.h](track_browser.h), [track_artwork.h](track_artwork.h), [build_thumbnails.py](build_thumbnails.py) |
-| Entry points / diagnostics | [TrackLoaderCPS.cpp](TrackLoaderCPS.cpp), [track_diag.h](track_diag.h) |
-| Platform UI / source notes | [settings.cpp](../FH2-Mod-Platform/src/settings.cpp), [API](../FH2-Mod-Platform/docs/api.md), [native game notes](../FH2-Mod-Platform/docs/game-notes.md) |
-| Final world report | [media-v32 report](work/TopGear/media-v32/media.json) |
-| Final lifecycle report | [visit-v9 report](work/TopGear/visit-v9/visit.json) |
-| Geometry audit | [geometry-v2 report](work/TopGear/geometry-v2/geometry.json) |
-| Artwork descriptors/hashes | [thumbnails report](work/browser-artwork-v1/thumbnails.json) |
-| Tests | [tests](tests) |
+| Audit / schema inspection | [port_topgear.py](../../world/port_topgear.py), [inspect_formats.py](../../world/inspect_formats.py) |
+| Source assets/world | [fm5_pvs.py](../../world/fm5_pvs.py), [fm5_world.py](../../world/fm5_world.py) |
+| Native archive/world schemas | [fh2_world.py](../../world/fh2_world.py), [fh2_pvs.py](../../world/fh2_pvs.py) |
+| Geometry and visibility | [build_geometry.py](../../world/build_geometry.py), [build_zones.py](../../world/build_zones.py), [build_spatial.py](../../world/build_spatial.py) |
+| Collision / bindings / root | [collision.py](../../world/collision.py), [build_bindings.py](../../world/build_bindings.py), [build_root.py](../../world/build_root.py) |
+| Navigation / environment | [navigation.py](../../world/navigation.py), [openworld_navigation.py](../../world/openworld_navigation.py), [build_openworld.py](../../world/build_openworld.py), [build_environment.py](../../world/build_environment.py) |
+| Media and accepted fixes | [build_media.py](../../world/build_media.py), [repack_media.py](../../world/repack_media.py), [shader_patch.py](../../world/shader_patch.py), [shader_scenes.py](../../world/shader_scenes.py) |
+| Pack assembly | [build_dlc.py](../../world/build_dlc.py), [build_session.py](../../world/build_session.py), [build_visit.py](../../world/build_visit.py) |
+| Runtime catalog/mount | [track_media.h](../../loader/src/track_media.h), [track_mount.h](../../loader/src/track_mount.h), [track_lifecycle.h](../../loader/src/track_lifecycle.h) |
+| Ownership / native contracts | [track_ownership.h](../../loader/src/track_ownership.h), [track_shared.h](../../loader/src/track_shared.h), [track_group.h](../../loader/src/track_group.h), [track_flow.h](../../loader/src/track_flow.h), [track_jobs.h](../../loader/src/track_jobs.h) |
+| Target / pose / saving | [track_target.h](../../loader/src/track_target.h), [track_pose.h](../../loader/src/track_pose.h), [track_save.h](../../loader/src/track_save.h), [track_binding.h](../../loader/src/track_binding.h), [track_live.h](../../loader/src/track_live.h), [track_player.h](../../loader/src/track_player.h) |
+| Driver / standalone service | [track_session.h](../../loader/src/track_session.h), [track_standalone.h](../../loader/src/track_standalone.h), [track_visit.h](../../loader/src/track_visit.h) |
+| Browser / art | [track_browser.h](../../loader/src/track_browser.h), [track_artwork.h](../../loader/src/track_artwork.h), [build_thumbnails.py](../../world/build_thumbnails.py) |
+| Entry points / diagnostics | Historical `TrackLoaderCPS.cpp`, [track_diag.h](../../loader/src/track_diag.h) |
+| Platform UI / source notes | [settings.cpp](../../platform/src/settings.cpp), [API](../../platform/docs/api.md), [native game notes](../../platform/docs/game-notes.md) |
+| Final world report | `work/TopGear/media-v32/media.json` (local output) |
+| Final lifecycle report | `work/TopGear/visit-v9/visit.json` (local output) |
+| Geometry audit | `work/TopGear/geometry-v2/geometry.json` (local output) |
+| Artwork descriptors/hashes | `work/browser-artwork-v1/thumbnails.json` (local output) |
+| Tests | [world tests](../../world/tests), [loader tests](../../loader/tests) |
 
 Historical checkpoint summaries and runtime experiments were used to distinguish
 failed attempts from accepted fixes. They are session-local evidence, not required
