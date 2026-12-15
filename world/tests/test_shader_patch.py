@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from shader_patch import (_chunks, _rewrite_instructions, bake_constants, dxbc_checksum,
+from shader_patch import (_chunks, _rewrite_instructions, bake_constants, diagnostic_ground_shadows, dxbc_checksum,
                           neutralize_legacy_ao, neutralize_pavement_ao_mask, neutralize_skid_mask,
                           neutral_sun_colour, neutralize_texture_rgb, offset_world_height,
                           patch_pose_stride, guard_marking_normal, guard_normal_reconstructions,
@@ -43,6 +43,23 @@ def skid_reflection(slot=16, name=b"SkidmaskTextureTexture", length=1):
 
 
 class ShaderPatchTests(unittest.TestCase):
+    def test_ground_shadow_diagnostic_only_changes_programs_using_cascades(self):
+        cascade, projected, diffuse = SAMPLE.copy(), SAMPLE.copy(), SAMPLE.copy()
+        cascade[6], projected[6], diffuse[6] = 104, 5, 17
+        source = container(cascade + projected + diffuse + [RET])
+        patched, stats = diagnostic_ground_shadows(source)
+        self.assertEqual(stats, {"cascade_samples": 1, "projected_samples": 1})
+        self.assertEqual(instructions(patched), [
+            54 | (8 << 24), cascade[1], cascade[2], 0x4002, 0, 0, 0, 0,
+            54 | (8 << 24), projected[1], projected[2], 0x4002,
+            0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000] + diffuse + [RET])
+        self.assertEqual(patched[4:20], dxbc_checksum(patched))
+        self.assertEqual(diagnostic_ground_shadows(patched),
+                         (patched, {"cascade_samples": 0, "projected_samples": 0}))
+        unrelated = container(projected + diffuse + [RET])
+        self.assertEqual(diagnostic_ground_shadows(unrelated),
+                         (unrelated, {"cascade_samples": 0, "projected_samples": 0}))
+
     def test_baked_shadow_fallback_can_be_scaled_without_touching_other_samples(self):
         shadow = SAMPLE.copy()
         shadow[6] = 3

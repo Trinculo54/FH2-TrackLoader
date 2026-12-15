@@ -11,6 +11,7 @@ from build_media import build, validate_media, media_catalog, verify_native_bin_
 from build_root import assemble
 from fh2_pvs import write_root60
 from fh2_world import MiniZip, Resource, read_pvs_zone60, write_minizip, write_pvs_zone60
+from repack_media import remap_surfaces, repack
 from spatial import write_hex
 from test_bindings import fixture as collision_fixture
 import test_root_builder
@@ -195,6 +196,52 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(lookup, (media / "ChunkMap1.dat").read_bytes())
             self.assertEqual(validate_media(media, "TopGearCPS")["placement_count"],
                              report["placement_count"])
+
+    def test_native_validation_accepts_single_chunk_and_packed_bin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            staged = path / "staged"
+            report = build(fixture(path), staged, mediaoverride=True, native_bin_zip=True)
+            repack(staged, path / "single", single_chunk=True)
+            media = path / "single" / "mediaoverride" / "tracks" / "TopGearCPS"
+            self.assertEqual(validate_media(media, "TopGearCPS")["placement_count"],
+                             report["placement_count"])
+            assignment = media / "ChunkAssign.dat"
+            assignment.write_bytes(struct.pack("<2I", 100, report["zone_count"]) +
+                                   struct.pack("<%dI" % report["zone_count"], *([1] * report["zone_count"])))
+            with self.assertRaisesRegex(ValueError, "chunk assignments"):
+                validate_media(media, "TopGearCPS")
+            assignment.write_bytes(struct.pack("<2I", 100, report["zone_count"]) +
+                                   bytes(4 * report["zone_count"]))
+            packed, incomplete = media / "bin.zip", media / "incomplete.zip"
+            with zipfile.ZipFile(packed) as source, zipfile.ZipFile(incomplete, "w") as target:
+                for name in source.namelist():
+                    if not name.endswith("RoadTrackLightScenario.pc.vso"):
+                        target.writestr(name, source.read(name))
+            incomplete.replace(packed)
+            with self.assertRaisesRegex(ValueError, "Missing compiled shader"):
+                validate_media(media, "TopGearCPS")
+
+    def test_surface_remap_updates_arrival_collision_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            component = fixture(path)
+            environment = environment_fixture(path, component, static_test=True)
+            staged = path / "staged"
+            build(component, staged, environment=environment, mediaoverride=True, native_bin_zip=True)
+            single = path / "single"
+            repack(staged, single, single_chunk=True)
+            names = ["Surface%d" % index for index in range(120)]
+            source, target = path / "source.xml", path / "target.xml"
+            source.write_text("<Root><SurfaceTypes>" + "".join("<%s/>" % name for name in names) +
+                              "</SurfaceTypes></Root>")
+            target.write_text("<Root><SurfaceTypes><Extra/>" + "".join("<%s/>" % name for name in names) +
+                              "</SurfaceTypes></Root>")
+            result = remap_surfaces(single, path / "remapped", source, target)
+            hit = result["arrival"]["ground_samples"][0]["hits"][0]
+            self.assertEqual(hit["flags"], 120 << 16)
+            media = path / "remapped" / "mediaoverride" / "tracks" / "TopGearCPS"
+            self.assertEqual(validate_media(media, "TopGearCPS", result["arrival"])["physics_count"], 1)
 
     def test_checksum_failure_prevents_staging(self):
         with tempfile.TemporaryDirectory() as directory:

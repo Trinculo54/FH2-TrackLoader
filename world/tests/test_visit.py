@@ -5,12 +5,68 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
+from build_dunsfold_073_pack import add_autoshow, build as build_dunsfold_073_pack
+from build_dunsfold_070_visit import add_native_race, build as build_dunsfold_070_visit
 from build_visit import (ENTER_FILE, RETURN_FILE, ROUTE_FILE, MAINLAND_FILE, RESUME_CONTRACTS, build, flow,
                          lifecycle_paths, machine_group, mainland_group, validate_entitymodel,
                          validate_lifecycle_namespace, validate_native, xml_bytes)
 
 
 class VisitTests(unittest.TestCase):
+    def test_070_visit_rebuilds_race_entities_without_touching_other_routes(self):
+        source_flow = xml_bytes(flow("TopGearCPS"))
+        source_route = (b'<entity_group id="track_route"><entity id="existing" />'
+                        b'<entity id="autoshow" /></entity_group>')
+        flow_data, route_data, race_data = add_native_race(source_flow, source_route)
+        enter = ET.fromstring(flow_data).find("state[@id='enter']")
+        self.assertEqual(enter.findall("node")[-1].get("entity_group_file"), "entities_trackloadercps_native_race")
+        route = ET.fromstring(route_data)
+        self.assertIsNotNone(route.find("entity[@id='existing']"))
+        self.assertIsNone(route.find("entity[@id='autoshow']"))
+        self.assertEqual(route.find("entity[@id='trackloadercps_native_race_options']/"
+                                    "component[@id='career_race_options']/property").get("value"), "900000")
+        launcher = ET.fromstring(race_data).find("entity/component/property")
+        self.assertEqual(launcher.get("value"), "race_debug_activation.launch_from_cmd_line_without_cars")
+        with self.assertRaisesRegex(ValueError, "without a native race"):
+            add_native_race(flow_data, source_route)
+        with self.assertRaisesRegex(ValueError, "fresh Dunsfold static route"):
+            add_native_race(source_flow, route_data)
+
+    def test_070_visit_rejects_output_overlap(self):
+        source = self.root / "source-visit"
+        source.mkdir()
+        for output in (source, source / "output", self.root):
+            with self.subTest(output=output), self.assertRaisesRegex(ValueError, "new separate directory"):
+                build_dunsfold_070_visit(source, output)
+
+    def test_070_visit_rejects_unlisted_override_files(self):
+        source = self.root / "fresh"
+        build(self.stateflow, self.entitymodel, source)
+        (source / "mediaoverride" / "unexpected.xml").write_text("<unexpected />", encoding="utf-8")
+        output = self.root / "rejected"
+        with self.assertRaisesRegex(ValueError, "override files differ"):
+            build_dunsfold_070_visit(source, output)
+        self.assertFalse(output.exists())
+
+    def test_autoshow_upgrade_preserves_existing_entities_and_rejects_repeated_upgrade(self):
+        original = b'<entity_group id="track_route"><entity id="existing"/></entity_group>'
+        upgraded = add_autoshow(original)
+        root = ET.fromstring(upgraded)
+        self.assertIsNotNone(root.find("entity[@id='existing']"))
+        self.assertEqual(root.find("entity[@id='autoshow']/property[@id='RouteId']").get("value"), "5000")
+        with self.assertRaisesRegex(ValueError, "without an autoshow"):
+            add_autoshow(upgraded)
+        with self.assertRaisesRegex(ValueError, "entity group"):
+            add_autoshow(b"<stateflow/>")
+
+    def test_073_pack_output_must_not_overlap_any_input(self):
+        source, media, maps = (self.root / name for name in ("source", "media", "maps"))
+        for path in (source, media, maps):
+            path.mkdir()
+        for output in (source, source / "output", media / "output", maps / "output", self.root):
+            with self.subTest(output=output), self.assertRaisesRegex(ValueError, "new separate directory"):
+                build_dunsfold_073_pack(source, media, maps, output)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

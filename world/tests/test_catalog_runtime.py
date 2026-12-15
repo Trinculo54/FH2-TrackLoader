@@ -75,8 +75,10 @@ class CatalogRuntimeTests(unittest.TestCase):
             ini.write(stream)
         return pack
 
-    def run_host(self, expected, second_dll=None):
-        command = [str(HOST), str(self.dll), str(self.root), "catalog", str(expected)]
+    def run_host(self, expected, expected_sql=None, second_dll=None):
+        if expected_sql is None:
+            expected_sql = expected
+        command = [str(HOST), str(self.dll), str(self.root), "catalog", str(expected), str(expected_sql)]
         if second_dll:
             command.append(str(second_dll))
         result = subprocess.run(command,
@@ -95,7 +97,7 @@ class CatalogRuntimeTests(unittest.TestCase):
     def test_duplicate_lifecycle_is_rejected_before_overwriting(self):
         self.pack("TrackPacks", "TopGear", 10000, "TopGearCPS", "trackloadercps", "1,2,3")
         self.pack("CustomTracks", "SecondMap", 10001, "SecondMap", "trackloadercps", "10,20,30")
-        self.assertIn("lifecycle namespace is already used", self.run_host(1))
+        self.assertIn("lifecycle namespace is already used", self.run_host(1, expected_sql=2))
 
     def test_duplicate_id_is_rejected_across_roots(self):
         self.pack("TrackPacks", "TopGear", 10000, "TopGearCPS", "trackloadercps", "1,2,3")
@@ -137,4 +139,4 @@ class CatalogRuntimeTests(unittest.TestCase):
         second = self.pack("CustomTracks", "SecondMap", 10001, "SecondMap", "trackloadercps_10001", "10,20,30")
         flow = second / "visit" / "mediaoverride" / "stateflow" / "trackloadercps_10001.xml"
         flow.write_bytes(b"corrupt")
-        self.assertIn("media checksum/size mismatch", self.run_host(1))
+        self.assertIn("media checksum/size mismatch", self.run_host(1, expected_sql=2))

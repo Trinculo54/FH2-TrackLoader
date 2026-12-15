@@ -9,7 +9,8 @@ What it does, as it does today in TrackLoader 0.7.4:
   database rows;
 - mounts a pack's archives through the game's own archive mounts while the game runs;
 - travels from the mainland to a track and back to the Airport, through its own travel states;
-- keeps saves safe: a save made on a custom track loads on the mainland, with or without the mod;
+- protects native saves during experimental visits and, when its sanitizer is active, rewrites track and pose data
+  so a save resumes on the mainland; compatibility of career/profile changes has not been audited;
 - shows the Tracks browser (for now a page under MODS > YOUR MODS > TrackLoader), the pause map, the Garage, and the
   entry time and weather.
 

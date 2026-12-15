@@ -386,6 +386,15 @@ def _neutralize_texture_samples(data, slot, value=_ONE):
     return _rewrite_instructions(data, rewrite), replaced
 
 
+def diagnostic_ground_shadows(data):
+    """Neutralise shadow inputs in programs that sample the cascade texture."""
+    data, cascades = _neutralize_texture_samples(data, 104, 0)
+    if not cascades:
+        return data, {"cascade_samples": 0, "projected_samples": 0}
+    data, projected = _neutralize_texture_samples(data, 5)
+    return data, {"cascade_samples": cascades, "projected_samples": projected}
+
+
 _HALF = 0x3F000000
 
 NORMAL_TEXTURE_RESOURCES = (

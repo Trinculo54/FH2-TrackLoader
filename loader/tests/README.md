@@ -35,11 +35,12 @@ reports as skipped. Give them with `-DTRACKLOADER_GAME_EXE=...` or `-DTRACKLOADE
 | `test_native_contracts` | The game's `forza_durango_release_final.exe` (24 Nov 2015 build). Maps it, checks every binding signature and helper against it, and registers the hooks against a stand-in platform; runs no game code |
 | `test_track_artwork` | A folder with `poster.swatchbin` and `logo.swatchbin` (from `world/build_thumbnails.py`) |
 | `test_track_media` | A built media folder and its catalogue SHA-256 (lowercase hex): a preflight with nothing published. Add a corrupt copy of the folder as a third input for the publication and rollback checks, and `visit` as a fourth for a visit folder; the full run copies about 1.2 GB |
-| `test_trackloader` | An Azimuth-style folder with a built pack's `track.ini` in `fh2-mods\TrackPacks\TopGear`, then optionally its media file count |
+| `test_trackloader` | An Azimuth-style folder with a built pack in `fh2-mods\CustomTracks\TopGear` or `fh2-mods\TrackPacks\TopGear`, then optionally its media file count. With an enabled experimental pack, the stand-in platform verifies media but deliberately lacks the services needed to activate it, so the test checks that activation and travel are refused. |
 
 `native_host.cpp` is a host for the built DLL rather than a test of its own:
 `world/tests/test_catalog_runtime.py` runs it when `world/bin/` holds `native_host.exe` and `TrackLoader.dll`, and is
-skipped otherwise.
+skipped otherwise. Its platform stand-in exercises early SQL registration before full catalogue validation, so a
+pack rejected by the later media checks can already have had its registration queued.
 
 To be filled from Trinculo54's side: a harness that loads the built DLL against a stand-in for the platform and maps
 the real game executable, so hook addresses and byte checks are tested offline before any in-game run.

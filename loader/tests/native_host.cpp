@@ -1,6 +1,7 @@
 ﻿#include "fh2mod.h"
 #include <windows.h>
 #include <cassert>
+#include <cstddef>
 #include <cstdio>
 #include <algorithm>
 #include <map>
@@ -9,7 +10,7 @@
 
 static std::map<std::string, FH2CommandFn> commands;
 static int handle;
-static unsigned files, sqlCalls, clears;
+static unsigned files, sqlCalls, databaseApplies, clears;
 static std::map<std::string, std::string> published;
 static bool catalogTest;
 static const void* runtimeOwner;
@@ -67,7 +68,10 @@ static void Sql(FH2Mod*, const char* text) {
     ++sqlCalls;
 }
 static int WaitMods(uint32_t) { return 0; }
-static void ApplyDatabase(FH2Mod*) { assert(false); }
+static void ApplyDatabase(FH2Mod*) {
+    assert(sqlCalls > 0);
+    ++databaseApplies;
+}
 static const void* Interface(const char* name, uint32_t version) {
     assert(!strcmp(name, "TrackLoader.RuntimeOwner") && version == 1);
     return runtimeOwner;
@@ -109,8 +113,8 @@ int wmain(int argc, wchar_t** argv) {
     Init init = reinterpret_cast<Init>(GetProcAddress(module, "fh2mod_init"));
     assert(init);
     static FH2ModApi api = {};
-    api.size = sizeof api;
-    api.api_version = 9;
+    api.size = static_cast<uint32_t>(offsetof(FH2ModApi, add_page_text));
+    api.api_version = 10;
     api.azimuth_dir = argv[2];
     api.register_mod = Register;
     api.log = Log;
@@ -171,7 +175,9 @@ int wmain(int argc, wchar_t** argv) {
         printf("host: files=%u clears=%u\n", files, clears);
         if (catalogTest) {
             unsigned expected = static_cast<unsigned>(_wtoi(argv[4]));
-            assert(files == expected * 8 && sqlCalls == expected);
+            assert(argc >= 6);
+            unsigned expectedSql = static_cast<unsigned>(_wtoi(argv[5]));
+            assert(files == expected * 8 && sqlCalls == expectedSql && databaseApplies == 1);
             assert(published.size() == files);
             assert(Call("status", "").find("reserved_tracks=" + std::to_string(expected)) != std::string::npos);
             if (expected == 2) {
@@ -184,12 +190,12 @@ int wmain(int argc, wchar_t** argv) {
             }
             assert(Call("travel", "10000").find("error:") == 0);
             assert(Call("travel", "10001").find("error:") == 0);
-            if (argc == 6) {
-                HMODULE second = LoadLibraryW(argv[5]);
+            if (argc == 7) {
+                HMODULE second = LoadLibraryW(argv[6]);
                 assert(second);
                 auto secondInit = reinterpret_cast<Init>(GetProcAddress(second, "fh2mod_init"));
                 assert(secondInit && secondInit(&api) == 0);
-                assert(registrations == 2 && files == expected * 8 && sqlCalls == expected);
+                assert(registrations == 2 && files == expected * 8 && sqlCalls == expectedSql && databaseApplies == 1);
                 assert(commands.size() == 5 && published.size() == files);
                 puts("Mixed variants refused before a second file/SQL/hook publication.");
                 FreeLibrary(second);

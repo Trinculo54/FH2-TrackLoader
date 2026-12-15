@@ -8,7 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fh2_physdefs as P
 from build_smashable_props import (CELL_RESOURCE_ID, add_zone_request, build_cell, patch_plib,
                                    bind_native_template)
+from build_dunsfold_helipad import replace_material
 from fh2_smash import decode_unit, encode_unit, make_placement, parse_cell
+from prop_material_bundle import blobs, bundle
 
 
 def donor():
@@ -35,6 +37,19 @@ def library(name, model_path):
 
 
 class SmashablePropsTest(unittest.TestCase):
+    def test_helipad_material_uses_donor_payload_without_changing_metadata(self):
+        def part(name, slot, payload):
+            return (b"ItaM", 1, 0, [(b"emaN", len(name) << 4, name),
+                                     (b"  dI", 64, struct.pack("<I", slot))], payload)
+        target = part(b"Rd_002_10_ROAD_TOPG_PT03_019", 3, b"original")
+        donor = part(b"Rd_002_10_ROAD_TOPG_PT04_003", 3, b"donor")
+        untouched = part(b"unrelated", 4, b"unrelated")
+        result = list(blobs(replace_material(bundle([target, untouched]), bundle([donor]))))
+        self.assertEqual(result[0], (*target[:4], b"donor"))
+        self.assertEqual(result[1], untouched)
+        with self.assertRaisesRegex(ValueError, "material slot"):
+            replace_material(bundle([target]), bundle([part(b"other", 3, b"bad")]))
+
     def test_unit_vectors_roundtrip(self):
         for vector in ((1, 0, 0), (0, 1, 0), (0.924, 0, 0.381), (-0.337, 0, -0.941)):
             decoded = decode_unit(encode_unit(vector))

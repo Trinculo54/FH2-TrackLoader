@@ -171,7 +171,7 @@ flowchart TB
     V24["v24: neutralize legacy t6 AO"]
     V25["v25: 5 km residency; initial closure"]
     V26["v26: add group/instance/material texture closure"]
-    SHADOW["Retained diagnostic: t104 zero, t5 one; no production CLI"]
+    SHADOW["Retained diagnostic: t104 zero, t5 one; opt-in reconstruction"]
     V27["v27: reflected pavement skid masks neutralized"]
     V28["v28: blended pavement AO mask neutralized"]
     V29["v29: 29 marking-only draw flag repairs"]
@@ -288,13 +288,13 @@ media validation run sequentially. Early protection deliberately runs in paralle
 The source driver also has **Unavailable** before initialization; Failed is not
 silently reset to Ready after a native error.
 
-With the release default `BypassNativeSaveProtection=1`, TrackLoader requires the sanitizer before entering a custom track. Native saves made during the visit record `LastTrackVisited=542` and serialize the Airport pose. The live map ID stays at the custom track until a real return.
+With the release default `BypassNativeSaveProtection=1`, TrackLoader requires the sanitizer before entering a custom track. It is intended to make saves taken during the visit record `LastTrackVisited=542` and serialize the Airport pose, while the live map ID stays at the custom track until a real return. A car change persisted in a reported visit-and-restart test; the game reloaded at a Festival site, which the user expects with their Extra Options settings. The logs did not establish the save timing or underlying sanitised pose.
 
 `DisableTrackBorders=1` is an opt-in debug setting. It raises custom-track route-deviation limits and disables Hand of God resets for the current custom-visit car, including fall recovery. The driver restores the previous recovery setting on return. The overlay and border override both default to off.
 
 ## 4. Complete custom native stateflow
 
-The first four states originate in [build_visit.py](build_visit.py). The Garage states are installed by [build_dunsfold_garage.py](homespace_track/build_dunsfold_garage.py). This inventory follows the released [trackloadercps.xml](TrackLoader_TopGear_0.7.4_platform-2.9.1/fh2-mods/CustomTracks/TopGear/visit/mediaoverride/stateflow/trackloadercps.xml).
+The first four states originate in [build_visit.py](../../world/build_visit.py). The Garage states are installed by [build_dunsfold_garage.py](../../world/build_dunsfold_garage.py). This inventory follows the released `trackloadercps.xml` from the locally owned pack.
 
 | State | Node calls | Native behaviors |
 |---|---:|---|

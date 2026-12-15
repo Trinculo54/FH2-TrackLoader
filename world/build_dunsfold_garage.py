@@ -347,7 +347,7 @@ def update_visit(pack, preview=(ROOM[0], ROOM[1] + 0.25, ROOM[2]), outdoor=False
     for path, xml in ((flow, flow_xml), (entities, entity_xml)):
         payload = xml_bytes(xml)
         atomic_write(path, payload)
-        local = str(path.relative_to(visit / "mediaoverride"))
+        local = str(PureWindowsPath(*path.relative_to(visit / "mediaoverride").parts))
         next(row for row in report["files"] if row["media_path"] == local).update(
             bytes=len(payload), sha256=sha(payload))
     atomic_write(visit / "visit.json", (json.dumps(report, indent=2) + "\n").encode())

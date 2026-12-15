@@ -7,6 +7,7 @@ import zipfile
 
 from build_media import media_catalog
 from repack_media import (bake_default_draw_distances, digest, neutralize_legacy_ao,
+                          diagnostic_ground_shadows,
                           neutralize_cubemap_ao,
                           neutralize_macro_tint, neutralize_pavement_skid,
                           neutralize_terrain_macro_tint, repair_draw_lods, guard_marking_normals,
@@ -18,6 +19,42 @@ from shader_patch import dxbc_checksum
 
 
 class RepackShaderTests(unittest.TestCase):
+    def test_ground_shadow_diagnostic_rebuilds_catalog_and_preserves_unrelated_programs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source, output = Path(temporary) / "source", Path(temporary) / "output"
+            root = source / "mediaoverride" / "tracks" / "TopGearCPS"
+            root.mkdir(parents=True)
+            cascade, projected = SAMPLE.copy(), SAMPLE.copy()
+            cascade[6], projected[6] = 104, 5
+            members = {"Shaders/selected.pso": container(cascade + projected + [RET]),
+                       "Shaders/unrelated.pso": container(projected + [RET]),
+                       "Materials/test.materialbin": b"unchanged"}
+            path = root / "bin.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data in members.items():
+                    archive.writestr(name, data)
+            inventory = [{"path": str(path.relative_to(source)),
+                          "media_path": "tracks\\TopGearCPS\\bin.zip",
+                          "bytes": path.stat().st_size, "sha256": digest(path)}]
+            catalog = source / "media.catalog"
+            catalog.write_bytes(media_catalog("TopGearCPS", inventory))
+            report = {"catalog_name": catalog.name, "catalog_sha256": digest(catalog),
+                      "media_name": "TopGearCPS", "override_relative_path": str(root.relative_to(source)),
+                      "files": inventory}
+            (source / "media.json").write_text(json.dumps(report))
+            original_hash = digest(path)
+            result = diagnostic_ground_shadows(source, output)
+            self.assertEqual(result["diag_ground_shadows"],
+                             {"programs": 1, "cascade_samples": 1, "projected_samples": 1})
+            self.assertEqual(result["catalog_sha256"], digest(output / catalog.name))
+            self.assertEqual(digest(path), original_hash)
+            with zipfile.ZipFile(output / path.relative_to(source)) as archive:
+                self.assertNotEqual(archive.read("Shaders/selected.pso"), members["Shaders/selected.pso"])
+                self.assertEqual(archive.read("Shaders/unrelated.pso"), members["Shaders/unrelated.pso"])
+                self.assertEqual(archive.read("Materials/test.materialbin"), members["Materials/test.materialbin"])
+            with self.assertRaisesRegex(ValueError, "already have"):
+                diagnostic_ground_shadows(output, Path(temporary) / "repeat")
+
     def test_material_texture_repoint_only_replaces_missing_mapped_hashes(self):
         def ref(name, value):
             return b"\\" + name + b".swatchbin" + struct.pack("<I", value) + b"\x02\x00\xd9\x8c"

@@ -90,7 +90,7 @@ overwrite the real one for all of them.
 
 **Decided, 30 November 2026: A.** suderek is withdrawing his platform pull request
 (Trinculo54/fh2-mod-platform#29). Trinculo54 owns the platform side of this; still open: suderek lists what the
-browser needs from the platform, so it can go into a platform release. The submodule is pinned at v2.9.1, the latest
+browser needs from the platform, so it can go into a platform release. The submodule is pinned at v2.9.2, the latest
 release.
 
 Also here: suderek's loader has a second build, `TrackLoaderCPS.dll`, that works with Car Pack Studio. **Decided,
