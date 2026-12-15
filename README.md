@@ -19,8 +19,7 @@ released FH2 Mod Platform. The recovered Dunsfold build command reproduces the 0
 and preserved map and mirror-selection inputs; its pack files and map profiles match the reference. The rebuilt
 loader and pack have been tested in an isolated game install with released platform 2.9.2, including reported
 save/restart checks. Sanitised-save details and career/profile compatibility remain open. The first merged release
-has not been published; the track-format document
-still needs both authors' agreement. The remaining work is in [docs/roadmap.md](docs/roadmap.md), and the decisions
+has not been published. The pack format is frozen as Format 1 in [docs/track-format.md](docs/track-format.md). The remaining work is in [docs/roadmap.md](docs/roadmap.md), and the decisions
 still to settle are in [docs/LAYOUT-NOTES.md](docs/LAYOUT-NOTES.md).
 
 If you want to drive a custom track today, the working release is suderek's:
