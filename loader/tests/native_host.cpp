@@ -46,8 +46,10 @@ static void Log(FH2Mod*, const char* line) {
     if (strstr(line, "error: browser travel refused")) ++browserRefusals;
     if (startupFailed && strstr(line, "experimental native startup failed")) SetEvent(startupFailed);
 }
+static const char OverrideProbe[] = "TrackLoader\\override-probe.txt";
 static int SetFile(FH2Mod*, const char* path, const void* data, size_t size) {
     assert(WaitForSingleObject(codeRequested, 10000) == WAIT_OBJECT_0);
+    if (!strcmp(path, OverrideProbe)) return 0; // the loader then reads the database from mediaoverride
     assert(data && size);
     assert(catalogTest || !strncmp(path, "tracks\\TopGearCPS\\", 18) ||
            !strcmp(path, "stateflow\\trackloadercps.xml") ||
@@ -57,6 +59,7 @@ static int SetFile(FH2Mod*, const char* path, const void* data, size_t size) {
     return 1;
 }
 static void ClearFile(FH2Mod*, const char* path) {
+    assert(strcmp(path, OverrideProbe));
     assert(catalogTest || !strncmp(path, "tracks\\TopGearCPS\\", 18));
     published.erase(path);
     ++clears;
