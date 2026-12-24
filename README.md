@@ -93,7 +93,7 @@ The build follows the other FH2 mods: CMake with llvm-mingw, the platform as the
 `TrackLoader.dll` from `loader/src`; `-DTRACKLOADER_TESTS=ON` adds the loader's native tests. `loader/build.bat` is the
 same DLL with MSVC. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The release archive includes FH2 Mod Platform 2.9.2; the loader requires 2.9.0 or newer. If you also use Extra
+The release archive includes FH2 Mod Platform 2.10.0; the loader requires 2.9.0 or newer. If you also use Extra
 Options' own car mods, update Extra Options to 0.6.1 or newer.
 
 ## Licence
