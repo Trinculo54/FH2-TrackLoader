@@ -20,6 +20,8 @@ in `CMakeLists.txt`.
   was also reported successful; general save/restart safety remains open.
 - The pack format is written down in full and frozen as Format 1 (`docs/track-format.md`): every manifest key and
   limit, the catalogues, the artwork and pause-map files, and the database row the loader checks for.
+- Fixed custom tracks being turned off on Azimuth 1.0 or later without Extra Options: the loader looked for the game
+  database only in `mediaoverride`, while the platform builds it in the Azimuth folder's own layer there.
 
 ## Before the merge
 

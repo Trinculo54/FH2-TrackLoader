@@ -19,6 +19,7 @@
 #include "track_browser.h"
 #include "track_browser_language.h"
 #include "track_artwork.h"
+#include "track_override.h"
 #include "track_update.h"
 #include "sqlite3.h"
 #include <atomic>
@@ -340,8 +341,22 @@ static void ReadPauseMap(const std::wstring& manifest, int id, TrackPauseMap::Pr
     }
     Log("error: track " + std::to_string(id) + " pause map disabled: " + error);
 }
+static std::wstring g_overrideRoot;
+static std::wstring GameDatabase() {
+    return TrackOverride::Database(g_overrideRoot, g_api->game_dir ? g_api->game_dir : L"");
+}
+static void FindOverrideRoot() {
+    const char* probe = "TrackLoader\\override-probe.txt";
+    const std::string nonce = std::to_string(GetCurrentProcessId()) + ":" + std::to_string(GetTickCount64());
+    const bool written = g_api->set_file && g_api->clear_file &&
+        g_api->set_file(g_mod, probe, nonce.data(), nonce.size());
+    g_overrideRoot = TrackOverride::Root(written ? g_api->azimuth_dir : L"", g_api->game_dir ? g_api->game_dir : L"",
+                                         L"TrackLoader\\override-probe.txt", nonce);
+    if (written) g_api->clear_file(g_mod, probe);
+    Log("platform override folder: " + Utf8(g_overrideRoot.c_str()) + "; game database: " + Utf8(GameDatabase().c_str()));
+}
 static bool VerifyDatabase(const Track& track, std::string& error) {
-    std::wstring path = std::wstring(g_api->game_dir) + L"\\mediaoverride\\stripped\\gamedbRC.slt";
+    std::wstring path = GameDatabase();
     std::string filename = Utf8(path.c_str());
     sqlite3* db = nullptr;
     sqlite3_stmt* statement = nullptr;
@@ -432,7 +447,7 @@ static void StudioOutpostRequest(FH2Context* ctx, void* stockRoomControl) {
 }
 
 static void InstallGarageTrace() {
-    const std::wstring path = std::wstring(g_api->game_dir) + L"\\mediaoverride\\stripped\\gamedbRC.slt";
+    const std::wstring path = GameDatabase();
     const std::string filename = Utf8(path.c_str());
     sqlite3* db = nullptr;
     sqlite3_stmt* rows = nullptr;
@@ -463,6 +478,7 @@ static DWORD WINAPI StartSession(void*) {
         return 0;
     }
     g_api->apply_database(g_mod);
+    FindOverrideRoot();
     const Track* first = nullptr;
     for (const auto& track : g_tracks) {
         if (!track.experimental) continue;
@@ -554,7 +570,9 @@ static DWORD WINAPI StartSession(void*) {
 }
 static std::string PhysicalMedia(const Track& track) {
     if (!g_api->game_dir || !*g_api->game_dir) return "unavailable (game Mount not supplied by platform)";
-    std::wstring path = std::wstring(g_api->game_dir) + L"\\mediaoverride\\tracks\\";
+    // g_overrideRoot is written once by the startup worker before g_registrationVerified is set.
+    std::wstring path = (g_registrationVerified ? g_overrideRoot : std::wstring(g_api->game_dir) + L"\\mediaoverride") +
+        L"\\tracks\\";
     std::string directory = Utf8(path.c_str());
     if (directory.empty()) return "unavailable (game Mount is not valid UTF-16)";
     return directory + track.mediaName;
@@ -921,7 +939,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
         }
     }
     Log("runtime=" + Utf8(api->azimuth_dir) +
-        "; custom track and visit files publish through Mount\\mediaoverride; track archives mount natively at runtime");
+        "; custom track and visit files publish through the platform; track archives mount natively at runtime");
     const std::wstring mods = std::wstring(api->azimuth_dir) + L"\\fh2-mods";
     g_testBypassSaveProtection = GetPrivateProfileIntW(
         L"Debug", L"BypassNativeSaveProtection", 1, (mods + L"\\TrackLoader.ini").c_str()) == 1;
