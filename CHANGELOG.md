@@ -18,6 +18,8 @@ in `CMakeLists.txt`.
 - Completed the Dunsfold settings handover and the offline checks for the released registration SQL. In-game travel
   to Dunsfold and return to the mainland were confirmed with released platform 2.9.2. A car-change and restart test
   was also reported successful; general save/restart safety remains open.
+- The pack format is written down in full and frozen as Format 1 (`docs/track-format.md`): every manifest key and
+  limit, the catalogues, the artwork and pause-map files, and the database row the loader checks for.
 - Fixed custom tracks being turned off on Azimuth 1.0 or later without Extra Options: the loader looked for the game
   database only in `mediaoverride`, while the platform builds it in the Azimuth folder's own layer there.
 
