@@ -14,7 +14,7 @@ Requirements
 ~~~~~~~~~~~~
 
   A 64-bit Windows PC with Forza Horizon 2 running through Azimuth. This
-  archive includes the FH2 Mod Platform 2.9.2 files; the loader requires
+  archive includes the FH2 Mod Platform 2.10.0 files; the loader requires
   platform 2.9.0 or newer. If you also use Extra Options' own car mods,
   update Extra Options to 0.6.1 or newer. The game must be offline.
 
